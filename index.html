@@ -1,0 +1,711 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Underdog</title>
+<meta name="theme-color" content="#111111">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Underdog">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito+Sans:opsz,wght@6..12,400;6..12,600;6..12,800&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday, warm and friendly, a club app people open twice a week
+   IDEA a black-and-white dog ID tag: the app is the tag you carry, the trainer side is the clipboard
+   PICTURE the working app itself in a phone frame, with the school's logo in the header
+   COLOUR strictly black and white: white ground, black ink and header, greys only for lines
+   TYPE Fredoka + Nunito Sans
+   LAYOUT laptop: notes left, phone right on yellow; phone: the app fills the screen */
+:root{color-scheme:light dark;--sun:#111;--bg:light-dark(#ffffff,#0b0b0b);--ink:light-dark(#111111,#f2f2f2);--card:light-dark(#ffffff,#1a1a1a);--soft:light-dark(#f1f1f1,#262626);--line:light-dark(#dcdcdc,#363636);--muted:light-dark(#555555,#b0b0b0);--blue:var(--ink);--coral:var(--ink);--app:light-dark(#fafafa,#121212)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Nunito Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Fredoka,"Nunito Sans",sans-serif;line-height:1.05;letter-spacing:-.01em;margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.stage{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:clamp(24px,5vw,72px);max-width:1180px;margin:0 auto;padding:clamp(24px,4vw,56px) max(5vw,16px);align-items:start}
+.notes h1{font-size:clamp(34px,4.4vw,50px);text-wrap:balance;margin-bottom:14px}
+.notes p{max-width:58ch;margin:0 0 14px}
+.notes ul{padding-left:20px;margin:0 0 18px}
+.notes li{margin-bottom:6px}
+.role{display:inline-flex;flex-wrap:wrap;background:var(--card);border-radius:999px;padding:4px;margin:6px 0 18px;border:1px solid var(--line)}
+.role button{border:0;background:none;padding:10px 16px;border-radius:999px;font-weight:800;min-height:44px}
+.role button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.small{font-size:14px;color:var(--muted)}
+.linkbtn{border:0;background:none;text-decoration:underline;padding:0;font-size:14px;color:var(--muted)}
+.phone{width:400px;height:820px;border-radius:48px;background:#111;padding:12px;box-shadow:0 30px 60px -30px rgba(0,0,0,.45);position:sticky;top:24px}
+.screen{height:100%;border-radius:38px;overflow:hidden;background:var(--app);display:flex;flex-direction:column;position:relative}
+.status{display:flex;justify-content:space-between;padding:12px 26px 4px;font-size:13px;font-weight:800;background:#111;color:#fff}
+.top{background:#111;color:#fff;border-bottom:1px solid #333;padding:6px 20px 16px;display:grid;grid-template-columns:minmax(0,1fr) 116px;align-items:center;gap:12px}
+.top h2{font-size:28px}
+.top .sub{font-size:14px;font-weight:600}
+.top .logo{width:116px;height:auto;display:block}
+.view{flex:1;overflow-y:auto;padding:16px 16px 24px}
+.tabs{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;border-top:1px solid var(--line);background:var(--card);padding-bottom:10px}
+.tabs button{border:0;background:none;padding:10px 4px 6px;font-size:13px;font-weight:800;color:var(--muted);display:grid;justify-items:center;gap:2px;min-height:56px}
+.tabs button svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.tabs button[aria-current=page]{color:var(--blue)}
+.sec{font-family:Fredoka,sans-serif;font-size:19px;font-weight:600;margin:18px 2px 10px}
+.sec:first-child{margin-top:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px 16px;margin-bottom:10px}
+.hero{background:var(--ink);color:var(--app);border:0}
+.hero .k{font-size:13px;opacity:.8}
+.hero h3{font-size:24px;margin:4px 0 2px}
+.row{display:grid;grid-template-columns:62px minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;text-align:left;border:1px solid var(--line);background:var(--card);border-radius:16px;padding:12px 14px;margin-bottom:8px;min-height:64px}
+.row .t{font-family:Fredoka,sans-serif;font-size:20px;font-weight:600;white-space:nowrap}
+.row .n{font-weight:800;line-height:1.25}
+.row .m{font-size:13px;color:var(--muted)}
+.pill{font-size:13px;font-weight:800;border-radius:999px;padding:3px 10px;white-space:nowrap;background:var(--soft)}
+.pill.mine{background:var(--ink);color:var(--app)}
+.pill.full{background:none;border:1.5px solid var(--ink)}
+.pill.lock{background:none;border:1.5px dashed var(--muted);color:var(--muted)}
+.pill.wait{background:var(--soft);border:1.5px dashed var(--ink)}
+.day{font-weight:800;font-size:14px;color:var(--muted);margin:14px 2px 6px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;margin:0 -16px 6px;padding-inline:16px}
+.chips button{flex:none;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:8px 14px;font-size:14px;font-weight:800;min-height:40px}
+.chips button[aria-pressed=true]{background:var(--ink);color:var(--app);border-color:var(--ink)}
+.btn{display:block;width:100%;border:0;border-radius:14px;padding:13px 16px;font-weight:800;min-height:48px;background:var(--ink);color:var(--app);margin-top:10px}
+.btn.ghost{background:var(--soft);color:var(--ink)}
+.btn.warn{background:none;color:var(--ink);border:2px solid var(--ink)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.meter{height:8px;background:var(--soft);border-radius:8px;overflow:hidden;margin:8px 0 4px}
+.meter i{display:block;height:100%;background:var(--blue)}
+.sheet{position:absolute;inset:0;background:rgba(0,0,0,.4);display:none;align-items:end}
+.sheet.on{display:flex}
+.panel{background:var(--app);width:100%;border-radius:26px 26px 0 0;padding:20px 18px 24px;max-height:88%;overflow-y:auto}
+.panel h3{font-size:24px;margin-bottom:4px}
+dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;margin:14px 0}
+dt{font-weight:800;font-size:14px}dd{margin:0;font-size:15px}
+.toast{position:absolute;left:16px;right:16px;bottom:84px;background:var(--ink);color:var(--app);border-radius:14px;padding:12px 16px;font-weight:700;opacity:0;transform:translateY(10px);transition:.25s;pointer-events:none}
+.toast.on{opacity:1;transform:none}
+label{display:block;font-size:14px;font-weight:800;margin:10px 0 4px}
+input,select,textarea{width:100%;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:11px 12px;font-size:16px;min-height:46px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.att{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.radios{display:flex;gap:18px;flex-wrap:wrap}.radios label{display:flex;align-items:center;gap:8px;font-weight:600;margin:4px 0}.radios input,.agb input{width:22px;height:22px;min-height:0;flex:none}.agb{display:flex;gap:10px;align-items:flex-start;font-weight:600;font-size:15px;margin-top:14px}.vh{font-family:Fredoka,sans-serif;font-weight:600;font-size:17px;margin:14px 0 0;padding-top:10px;border-top:1px solid var(--line)}.vh:first-child{border-top:0;padding-top:0;margin-top:4px}legend+.vh{border-top:0;padding-top:0;margin-top:4px}.warnbox{border:2px solid var(--ink);border-radius:16px;padding:12px 14px;margin-bottom:12px;font-weight:600}fieldset{border:0;padding:0;margin:0}legend{font-family:Fredoka,sans-serif;font-size:19px;font-weight:600;margin:16px 0 4px}
+.pt{width:100%;border-collapse:collapse;font-size:15px}.pt th,.pt td{padding:6px 0;border-bottom:1px solid var(--line);text-align:left}.pt .r{text-align:right;white-space:nowrap;padding-left:12px}
+.social{display:flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;margin:0}.social svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
+.kp{font-size:15px;display:grid;grid-template-columns:max-content max-content;column-gap:12px;row-gap:6px;justify-content:center;align-items:baseline}.kpd{grid-column:1/-1;text-align:center;font-weight:800;font-size:14px;color:var(--muted);margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}.kpd:first-child{margin-top:0;padding-top:0;border-top:0}.kpt{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:700}.kpn{white-space:nowrap}
+.nimg{display:block;width:100%;max-height:320px;object-fit:cover;border-radius:12px;margin:0 0 10px}#n-prev .nimg{margin-top:10px}input[type=file]{padding:9px}
+.hs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;text-align:center}.hs b{display:block;font-family:Fredoka,sans-serif;font-size:28px;line-height:1.1}.hs span{font-size:13px;color:var(--muted);line-height:1.25;display:block}details summary{cursor:pointer;min-height:32px}
+.att input{width:24px;height:24px;min-height:0;flex:none}
+.news h3{font-size:18px;margin-bottom:4px}
+.news .m{font-size:13px;color:var(--muted)}
+ul.check{list-style:none;padding:0;margin:8px 0 0}
+ul.check li{padding:6px 0 6px 28px;position:relative;border-top:1px solid var(--line)}
+ul.check li:first-child{border-top:0}
+ul.check li::before{content:"";position:absolute;left:4px;top:12px;width:10px;height:10px;border-radius:50%;background:var(--card);border:2px solid var(--ink)}
+@media(max-width:900px){.stage{grid-template-columns:minmax(0,1fr)}.phone{position:static;margin:0 auto}}
+@media(max-width:600px){.stage{padding:0;gap:0}.notes{padding:20px 16px 8px}.notes .long{display:none}.phone{width:100%;height:auto;min-height:100svh;border-radius:0;padding:0;box-shadow:none}.screen{border-radius:0;min-height:100svh}.status{display:none}.tabs{position:sticky;bottom:0}}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+.stage{grid-template-columns:minmax(0,400px);justify-content:center}
+.linkbtn{background:none;border:0;padding:0;font:inherit;text-decoration:underline;cursor:pointer;color:inherit}
+</style>
+</head>
+<body>
+<main class="stage">
+
+  <div class="phone">
+    <div class="screen">
+      <div class="status"><span id="clock">9:41</span><span>Underdog</span></div>
+      <header class="top">
+        <div><h2 id="title">Hallo!</h2><div class="sub" id="subtitle"></div></div>
+        <img class="logo" alt="Underdog Hundeschule" src="data:image/png;base64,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">
+      </header>
+      <div class="view" id="view"></div>
+      <nav class="tabs" id="tabs"></nav>
+      <div class="sheet" id="sheet"><div class="panel" id="panel" role="dialog" aria-modal="true"></div></div>
+      <div class="toast" id="toast" role="status"></div>
+    </div>
+  </div>
+</main>
+<script src="config.js"></script>
+<script src="fb.js"></script>
+<script>
+{
+const TYPES={
+  welpen:{g:'wr',min:3,n:'Welpenkurs',d:'Für Welpen. Spielerisch Grundlagen, Sozialkontakt, erste Signale.',cap:6,len:60},
+  ruepel:{g:'wr',min:3,n:'Rüpelkurs',d:'Für Junghunde in der Pubertät. Leinenführigkeit, Rückruf, Impulskontrolle.',cap:7,len:60},
+  erziehung:{g:'erz',min:3,n:'Erziehungskurs',d:'Grundsignale festigen und entspannt durch den Alltag.',cap:8,len:60},
+  roA:{g:'ro',min:3,n:'Rally Obedience Anfänger',d:'',cap:6,len:60},
+  roT:{g:'ro',min:3,n:'Rally Obedience Technik',d:'',cap:6,len:60},
+  ro1:{g:'ro',min:3,n:'Rally Obedience 1',d:'',cap:6,len:60},
+  ro2:{g:'ro',min:3,n:'Rally Obedience 2',d:'',cap:6,len:60},
+  roTu:{g:'ro',min:3,n:'Rally Obedience Turnierhunde',d:'',cap:6,len:60}
+};
+const PLAN=[[2,'18:30','roA'],[2,'19:30','roT'],[4,'18:00','erziehung'],[6,'10:00','welpen'],[6,'10:00','roTu'],[6,'11:15','ruepel'],[6,'11:30','ro1'],[6,'13:00','ro2']];
+const RULES={roA:[0,'15:30'],roT:[0,'16:30'],erziehung:[0,'15:00'],welpen:[1,'19:00'],roTu:[1,'19:00'],ruepel:[1,'19:00'],ro1:[1,'19:00'],ro2:[1,'19:00']};
+const rule=ty=>(S&&S.rules&&S.rules[ty])||RULES[ty];
+const stopOf=x=>{if(x.stop)return parse(x.stop.slice(0,10),x.stop.slice(11));const[d,t]=rule(x.type);const b=parse(x.day,t);b.setDate(b.getDate()-d);return b};
+const stopTxt=x=>{const d=stopOf(x);return d.toLocaleDateString('de-DE',{weekday:'short',day:'numeric',month:'short'})+', '+d.getHours()+':'+pad(d.getMinutes())+' Uhr'};
+const closed=x=>new Date()>stopOf(x);
+const ruleTxt=ty=>{const[d,t]=rule(ty);return(d===0?'am Kurstag':d===1?'am Vortag':d+' Tage vorher')+' bis '+t+' Uhr'};
+const endT=x=>{if(x.end)return x.end;const d=parse(x.day,x.time);d.setMinutes(d.getMinutes()+TYPES[x.type].len);return d.getHours()+':'+pad(d.getMinutes())};
+const ortTxt=x=>x.ort?esc(x.ort):'Ort wird noch eingetragen';
+const HUMANS=['Jana','Tom','Sara','Ben','Ayşe','Nils','Eva','Kai','Lisa','Paula','Mo','Ines','Finn','Clara','Jonas','Marie','Timo','Leonie','Can','Hanna','Felix','Nora','Luca','Emily','Daniel','Svenja','Erik','Mila','Ole','Greta','Yusuf'];
+const DOGS=['Ole','Frieda','Milo','Luna','Kira','Paul','Socke','Emma','Juno','Rocky','Pepper','Balu','Nala','Sam','Bella','Charly','Lotte','Finn','Ronja','Oskar','Maja','Toni','Elli','Bobby','Kalle','Amy','Hugo','Lilly','Max','Pina','Fritz'];
+const LEVELS=[['welpen'],['ruepel'],['ruepel','erziehung'],['erziehung'],['erziehung','roA'],['roA','roT'],['ro1','roT'],['ro1','ro2'],['ro2','roTu'],['roTu']];
+const GROUPS={wr:'Welpen- und Rüpelkurs',erz:'Erziehungskurs',ro:'Rally Obedience'};
+const GSHORT={wr:'Welpen/Rüpel',erz:'Erziehung',ro:'Rally O.'};
+const cardName=c=>c===3?'3er-Karte':'10er-Karte';
+const groupsOf=allowed=>[...new Set(allowed.map(k=>TYPES[k].g))];
+const cardOf=(team,ty)=>team.cards[TYPES[ty].g];
+const logOf=(t,g)=>(t.cardLog||[]).filter(l=>l.g===g&&l.st==='aktiv').pop();
+const unpaid=(t,g)=>{const l=logOf(t,g);return!!(t.cards[g]&&l&&!l.paid)};
+const in6m=()=>{const d=today0();d.setMonth(d.getMonth()+6);return ymd(d)};
+const cardOk=c=>!!c&&c.left>0&&!(c.bis&&expired(c.bis));
+function cardBox(c,g){return'<div class="card"><b>'+(c?cardName(c.size):'Keine Karte')+' · '+esc(GROUPS[g])+'</b>'+(c?'<div class="meter"><i style="width:'+Math.min(100,c.left/c.size*100)+'%"></i></div><span class="small">'+c.left+(c.left===1?' Einheit':' Einheiten')+' übrig'+(c.bis?' · '+(expired(c.bis)?'<b>abgelaufen seit '+fmtD(c.bis)+'</b>':'gültig bis '+fmtD(c.bis)):'')+'</span>':'<br><span class="small">Gibt es vor Ort als 3er- oder 10er-Karte.</span>')+'</div>'}
+const REVIEW='https://www.google.com/maps/search/?api=1&query=Hundeschule%20Underdog%20Hauptstra%C3%9Fe%2044%2056299%20Ochtendung';
+const STAR='<svg viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg>';
+const reviewBtn=()=>'<a class="btn social" style="margin-top:10px" href="'+REVIEW+'" target="_blank" rel="noopener">'+STAR+'Auf Google bewerten</a>';
+let ME='';
+const today0=()=>{const d=new Date();d.setHours(0,0,0,0);return d};
+const expired=d=>!d||parse(d,'00:00')<today0();
+const blocked=t=>!!t.profile&&expired(t.profile.twBis);
+const ageTxt=g=>{if(!g)return'–';const b=parse(g,'00:00'),n=today0();let m=(n.getFullYear()-b.getFullYear())*12+n.getMonth()-b.getMonth();if(n.getDate()<b.getDate())m--;if(m<4){const w=Math.floor((n-b)/6048e5);return w+(w===1?' Woche':' Wochen')}if(m<24)return m+' Monate';const y=Math.floor(m/12);return y+' Jahre'};
+const fmtD=d=>d?parse(d,'00:00').toLocaleDateString('de-DE'):'–';
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const parse=(day,time)=>{const[y,m,d]=day.split('-').map(Number);const[h,mi]=time.split(':').map(Number);return new Date(y,m-1,d,h,mi)};
+const fmtDay=day=>parse(day,'00:00').toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'});
+const fmtShort=day=>parse(day,'00:00').toLocaleDateString('de-DE',{weekday:'short',day:'numeric',month:'short'});
+
+let S={teams:{},sessions:[],hist:{},privs:[],news:[],rules:{},notes:{},genUntil:''};
+const EMPTY={status:'',cards:{},allowed:[],profile:null,cardLog:[]};
+const me=()=>S.teams[ME]||EMPTY;
+const ok=ty=>me().allowed.includes(ty);
+let newsImg='';
+const CFG=window.UD_CONFIG||null;
+let fbApp=null,auth=null,db=null,UID='',EMAIL='',TRAINERS=[],unsubs=[],started=false,deferred=false,pendingReg=null,wantTrainer=false,need=0;
+const R=new Map(),LAST=new Map(),got=new Set();let uidOf={};
+function toDocs(){
+  const m=new Map();
+  for(const[n,t]of Object.entries(S.teams)){const u=uidOf[n];if(!u)continue;m.set('teams/'+u,{name:n,ok:t.status==='ok',o:{...t,_hist:S.hist[n]||[],_notes:(S.notes||{})[n]||[]}})}
+  for(const x of S.sessions)m.set('sessions/'+x.id,{o:x});
+  for(const v of S.privs){v.teamUid=uidOf[v.team]||v.teamUid||'';m.set('privs/'+v.id,{teamUid:v.teamUid,o:v})}
+  for(const it of S.news){if(!it.id)it.id='n'+Date.now()+Math.random().toString(36).slice(2,7);m.set('news/'+it.id,{o:it})}
+  if(role==='trainer')m.set('config/main',{o:{rules:S.rules||{},genUntil:S.genUntil||''}});
+  return m;
+}
+function rebuild(){
+  const T={},H={},N={},ses=[],pv=[],nw=[];let cfg={};uidOf={};
+  for(const[p,d]of R){const i=p.indexOf('/'),c=p.slice(0,i),id=p.slice(i+1);
+    if(c==='teams'){const o={...d.o};const n=d.name;uidOf[n]=id;H[n]=o._hist||[];N[n]=o._notes||[];delete o._hist;delete o._notes;o.cards=o.cards||{};o.allowed=o.allowed||[];T[n]=o}
+    else if(c==='sessions')ses.push(d.o);else if(c==='privs')pv.push(d.o);else if(c==='news')nw.push(d.o);else if(p==='config/main')cfg=d.o||{};
+    else if(p==='config/trainers')TRAINERS=d.emails||[];}
+  ses.sort((a,b)=>(a.day+a.time).localeCompare(b.day+b.time));
+  nw.sort((a,b)=>(b.ts||0)-(a.ts||0)||String(b.d).localeCompare(String(a.d)));
+  S={teams:T,sessions:ses,hist:H,privs:pv,news:nw,rules:cfg.rules||{},genUntil:cfg.genUntil||'',notes:N};
+  LAST.clear();for(const[p,d]of toDocs())if(R.has(p))LAST.set(p,JSON.stringify(d));
+}
+const dbErr=e=>{console.error(e);toast(e&&e.code==='permission-denied'?'Keine Berechtigung für diese Änderung.':'Speichern hat nicht geklappt. Bitte Internetverbindung prüfen.')};
+const save=()=>{
+  if(!db||!started)return true;
+  const m=toDocs();
+  for(const[p,d]of m){const s=JSON.stringify(d);if(LAST.get(p)===s)continue;const{o,...rest}=d;const j=JSON.stringify(o);if(j.length>900000)return false;LAST.set(p,s);FB.setDoc(FB.doc(db,p),{...rest,j}).catch(dbErr)}
+  for(const p of[...LAST.keys()])if(!m.has(p)&&role==='trainer'&&!p.startsWith('config/')){LAST.delete(p);FB.deleteDoc(FB.doc(db,p)).catch(dbErr)}
+  return true;
+};
+function onData(){
+  rebuild();
+  if(!started){if(got.size<need)return;started=true;if(role==='trainer')ensureSessions();tab=role==='trainer'?'heute':'start';render();return}
+  const a=document.activeElement;
+  if($('sheet').classList.contains('on')&&$('panel').dataset.note){render();return}
+  if($('sheet').classList.contains('on')||(a&&a.closest&&a.closest('#view')&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))){deferred=true;return}
+  const st=$('view').scrollTop;render();$('view').scrollTop=st;
+}
+function put(p,snap){if(!snap.exists()){R.delete(p);return}const x=snap.data();let o={};try{o=JSON.parse(x.j||'{}')}catch(e){}const d={...x,o};delete d.j;R.set(p,d)}
+function listenQ(key,qry,prefix){need++;unsubs.push(FB.onSnapshot(qry,s=>{for(const ch of s.docChanges()){const p=prefix+ch.doc.id;if(ch.type==='removed')R.delete(p);else put(p,ch.doc)}got.add(key);onData()},e=>{console.error(e);got.add(key);onData();toast('Daten konnten nicht geladen werden.')}))}
+function listenD(key,path){need++;unsubs.push(FB.onSnapshot(FB.doc(db,path),s=>{put(path,s);got.add(key);onData()},e=>{console.error(e);got.add(key);onData()}))}
+function ensureSessions(){
+  const to=today0();to.setDate(to.getDate()+42);
+  let d=S.genUntil?parse(S.genUntil,'00:00'):today0();if(S.genUntil)d.setDate(d.getDate()+1);if(d<today0())d=today0();
+  if(d>to)return;const have=new Set(S.sessions.map(x=>x.id));
+  for(;d<=to;d.setDate(d.getDate()+1))for(const[w,t,ty]of PLAN){if(d.getDay()!==w)continue;const id=ymd(d)+'-'+ty+'-'+t.replace(':','');if(have.has(id))continue;S.sessions.push({id,day:ymd(d),time:t,type:ty,ort:'',cap:TYPES[ty].cap,min:TYPES[ty].min,people:[],wait:[],present:[]})}
+  S.genUntil=ymd(to);save();
+}
+const authErr=e=>({'auth/invalid-credential':'E-Mail oder Passwort stimmt nicht.','auth/wrong-password':'E-Mail oder Passwort stimmt nicht.','auth/user-not-found':'E-Mail oder Passwort stimmt nicht.','auth/invalid-login-credentials':'E-Mail oder Passwort stimmt nicht.','auth/email-already-in-use':'Für diese E-Mail-Adresse gibt es schon ein Konto. Bitte meldet euch an.','auth/weak-password':'Das Passwort ist zu schwach (mindestens 8 Zeichen).','auth/invalid-email':'Bitte eine gültige E-Mail-Adresse eingeben.','auth/too-many-requests':'Zu viele Versuche. Bitte kurz warten.','auth/network-request-failed':'Keine Internetverbindung.','auth/missing-password':'Bitte das Passwort eingeben.'}[e&&e.code]||'Das hat nicht geklappt ('+(e&&e.code||e)+').');
+async function onUser(u){
+  unsubs.forEach(f=>f());unsubs=[];R.clear();got.clear();need=0;started=false;deferred=false;S={teams:{},sessions:[],hist:{},privs:[],news:[],rules:{},notes:{},genUntil:''};ME='';close();
+  if(!u){role='';UID='';EMAIL='';if(!['reg','trreg'].includes(tab))tab='login';render();return}
+  UID=u.uid;EMAIL=(u.email||'').toLowerCase();role='load';tab='load';render();
+  try{
+    const tr=await FB.getDoc(FB.doc(db,'config/trainers'));TRAINERS=tr.exists()?(tr.data().emails||[]):[];
+    if(!tr.exists()&&wantTrainer){await FB.setDoc(FB.doc(db,'config/trainers'),{emails:[EMAIL]});TRAINERS=[EMAIL]}
+    wantTrainer=false;
+    if(TRAINERS.includes(EMAIL)){
+      role='trainer';
+      listenQ('t',FB.collection(db,'teams'),'teams/');listenQ('s',FB.collection(db,'sessions'),'sessions/');listenQ('p',FB.collection(db,'privs'),'privs/');listenQ('n',FB.collection(db,'news'),'news/');listenQ('c',FB.collection(db,'config'),'config/');
+      return;
+    }
+    if(pendingReg){const r=pendingReg;pendingReg=null;let n=r.p.vor+' & '+r.p.hund,k=1;
+      while((await FB.getDoc(FB.doc(db,'teamnames',n.replace(/\//g,'-')))).exists())n=r.p.vor+' & '+r.p.hund+' ('+(++k)+')';
+      await FB.setDoc(FB.doc(db,'teamnames',n.replace(/\//g,'-')),{uid:UID});
+      await FB.setDoc(FB.doc(db,'teams',UID),{name:n,ok:false,j:JSON.stringify({status:'pending',cards:{},allowed:[],profile:r.p,_hist:[],_notes:[]})});
+      toast('Anmeldung gesendet.');}
+    const td=await FB.getDoc(FB.doc(db,'teams',UID));
+    if(!td.exists()){role='none';tab='noacc';render();return}
+    ME=td.data().name;role='team';
+    listenD('t','teams/'+UID);listenQ('s',FB.collection(db,'sessions'),'sessions/');listenQ('p',FB.query(FB.collection(db,'privs'),FB.where('teamUid','==',UID)),'privs/');listenQ('n',FB.collection(db,'news'),'news/');listenD('c','config/main');
+  }catch(e){console.error(e);role='none';tab='noacc';render();toast('Verbindung zur Datenbank fehlgeschlagen.')}
+}
+function boot(){
+  if(!CFG||!CFG.apiKey||!window.FB){role='none';tab='setup';render();return}
+  fbApp=FB.initializeApp(CFG);auth=FB.getAuth(fbApp);auth.languageCode='de';
+  db=FB.initializeFirestore(fbApp,{localCache:FB.memoryLocalCache(),ignoreUndefinedProperties:true});
+  if(CFG.emulator){FB.connectAuthEmulator(auth,'http://127.0.0.1:9099',{disableWarnings:true});FB.connectFirestoreEmulator(db,'127.0.0.1',8080)}
+  FB.onAuthStateChanged(auth,u=>onUser(u));
+}
+const trList=()=>{const d=R.get('config/trainers');return d?(d.emails||[]):TRAINERS};
+const logoutHTML=()=>'<div class="sec">Konto</div><div class="card"><div class="small">Angemeldet als '+esc(EMAIL)+'</div><button class="btn ghost" id="logout" style="margin-bottom:0">Abmelden</button></div>';
+const pwF=(id,l,ac)=>'<label for="'+id+'">'+l+'</label><input id="'+id+'" type="password" minlength="8" required autocomplete="'+ac+'">';
+
+let hmonth='';let role='',tab='load',filter='alle',tfilter='alle',q='';
+const $=id=>document.getElementById(id);
+const ICON={
+  start:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+  termine:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  infos:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>',
+  team:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.5-4 3-6 6.5-6s6 2 6.5 6"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14c2 .7 3.2 2.6 3.5 6"/>',
+  teams:'<circle cx="8" cy="9" r="3"/><circle cx="16" cy="9" r="3"/><path d="M2 20c.5-3.5 2.8-5 6-5s5.5 1.5 6 5M14 15.3c.6-.2 1.3-.3 2-.3 3.2 0 5.5 1.5 6 5"/>',
+  heute:'<path d="M9 4h6v3H9zM6 5h-1a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-1"/><path d="M8 13l3 3 5-6"/>',
+  hist:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+  kurse:'<path d="M12 5v14M5 12h14"/>',
+  news:'<path d="M4 5h13v14H6a2 2 0 0 1-2-2zM17 9h3v8a2 2 0 0 1-2 2"/><path d="M8 9h5M8 13h5"/>'
+};
+const TABS={team:[['start','Start'],['termine','Termine'],['infos','Infos'],['team','Mein Team']],trainer:[['heute','Termine'],['teams','Teams'],['kurse','Kurse'],['news','News'],['hist','Historie']]};
+const upcoming=()=>{const now=new Date();return S.sessions.filter(x=>parse(x.day,x.time)>now).sort((a,b)=>(a.day+a.time).localeCompare(b.day+b.time))};
+const mineList=()=>upcoming().filter(x=>x.people.includes(ME));
+
+function pill(x){
+  if(x.people.includes(ME))return'<span class="pill mine">Gebucht</span>';
+  if(x.wait.includes(ME))return'<span class="pill wait">Warteliste</span>';
+  const free=x.cap-x.people.length;
+  if(closed(x))return'<span class="pill lock">Anmeldeschluss</span>';
+  return free>0?'<span class="pill">'+free+' frei</span>':'<span class="pill full">Voll</span>';
+}
+function row(x,showDay){
+  return'<button class="row" data-open="'+esc(x.id)+'"><span class="t">'+esc(x.time)+'</span><span><span class="n">'+esc(TYPES[x.type].n)+'</span><br><span class="m">'+(showDay?esc(fmtShort(x.day))+' · ':'')+esc(x.time)+'–'+endT(x)+' · '+ortTxt(x)+(x.merged?' · mit '+x.merged.map(esc).join(', '):'')+'</span></span>'+(role==='team'?pill(x):'<span class="pill'+(x.people.length<x.min?' lock':'')+'">'+x.people.length+'/'+x.cap+'</span>')+'</button>';
+}
+function grouped(list){
+  let out='',last='';
+  for(const x of list){if(x.day!==last){out+='<div class="day">'+esc(fmtDay(x.day))+'</div>';last=x.day}out+=row(x,false)}
+  return out||'<div class="card">Keine Termine in diesem Zeitraum.</div>';
+}
+function nextKd(){let m=1000;for(const t of Object.values(S.teams)){const x=+String(t.kd||'').replace(/\D/g,'');if(x>m)m=x}return'UD-'+(m+1)}
+function kdTaken(kd,self){return Object.entries(S.teams).some(([n,t])=>n!==self&&String(t.kd||'').toLowerCase()===kd.toLowerCase())}
+function teamRows(){
+  const l=q.trim().toLowerCase();
+  const all=Object.keys(S.teams).filter(n=>n.toLowerCase().includes(l)||String(S.teams[n].kd||'').toLowerCase().includes(l)).sort((a,b)=>a.localeCompare(b,'de'));
+  const pend=all.filter(n=>S.teams[n].status==='pending'),list=all.filter(n=>S.teams[n].status!=='pending');
+  const tag=n=>S.teams[n].status==='pending'?'Wartet auf Freigabe':blocked(S.teams[n])?'Tollwut abgelaufen · gesperrt':S.teams[n].allowed.length+(S.teams[n].allowed.length===1?' Kursart':' Kursarten')+' freigegeben';
+  return(pend.length?'<div class="sec">Freigabe offen ('+pend.length+')</div>'+pend.map(n=>'<button class="row" style="grid-template-columns:minmax(0,1fr) auto" data-team="'+esc(n)+'"><span><span class="n">'+esc(n)+'</span><br><span class="m">'+esc(tag(n))+'</span></span><span class="pill wait">Prüfen</span></button>').join('')+'<div class="sec">Alle Teams</div>':'')+list.map(n=>{const t=S.teams[n];return'<button class="row" style="grid-template-columns:minmax(0,1fr) auto" data-team="'+esc(n)+'"><span><span class="n">'+esc(n)+'</span><br><span class="m">'+(S.teams[n].kd?esc(S.teams[n].kd)+' · ':'')+esc(tag(n))+'</span></span><span class="m" style="text-align:right">'+Object.entries(t.cards).map(([g,c])=>esc(GSHORT[g])+' '+c.left+'/'+c.size+(unpaid(t,g)?' <b>· unbezahlt</b>':'')).join('<br>')+'</span></button>'}).join('')||'<div class="card">Kein Team gefunden.</div>';
+}
+function openTeam(n){
+  const t=S.teams[n];if(!t)return;
+  if(t.status==='pending'){
+    $('panel').innerHTML='<h3>'+esc(n)+'</h3><div class="small">Neue Anmeldung, wartet auf Freigabe</div>'+profileDL(t.profile)+(blocked(t)?'<div class="warnbox">Achtung: Die Tollwutimpfung ist bereits abgelaufen. Nach der Freigabe bleiben Buchungen gesperrt.</div>':'')
+     +'<div class="sec">Freigabe</div><label for="p-kd">Kundennummer</label><input id="p-kd" placeholder="z. B. '+esc(nextKd())+'" value="">'
+     +'<div class="sec">Kurse zuordnen</div>'+Object.entries(TYPES).map(([k,T])=>'<label class="att"><input type="checkbox" data-pallow="'+k+'">'+esc(T.n)+'</label>').join('')
+     +'<div class="sec">Karten zuordnen</div>'+Object.entries(GROUPS).map(([g,l])=>'<label for="p-card-'+g+'">'+esc(l)+'</label><select id="p-card-'+g+'"><option value="0">keine Karte</option><option value="3">3er-Karte</option><option value="10">10er-Karte</option></select>').join('')
+     +'<button class="btn" data-tact="approve">Freigeben</button><button class="btn warn" data-tact="reject">Ablehnen</button><button class="btn ghost" data-act="close">Später</button>';
+    $('panel').dataset.team=n;$('panel').dataset.id='';$('sheet').classList.add('on');return;
+  }
+  let h='<h3>'+esc(n)+'</h3><form id="f-kd" style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end"><div><label for="t-kd">Kundennummer</label><input id="t-kd" value="'+esc(t.kd||'')+'"></div><button class="btn ghost" style="margin:0;width:auto">Speichern</button></form>'+(t.profile?(blocked(t)?'<div class="warnbox">Tollwutimpfung abgelaufen, Buchungen gesperrt.</div>':'')+'<details class="card"><summary><b>Stammdaten und Impfungen</b></summary>'+profileDL(t.profile)+'<form id="f-timpf">'+vaccForm(t.profile,'t')+'<button class="btn ghost">Impfdaten speichern</button></form></details>':'')+'<div class="sec">Karten</div>'+Object.keys(GROUPS).map(g=>cardBox(t.cards[g],g)+(t.cards[g]&&logOf(t,g)?'<label class="att" style="margin:-4px 0 8px"><input type="checkbox" data-cpay="'+g+'"'+(logOf(t,g).paid?' checked':'')+'>Karte bezahlt'+(logOf(t,g).paid?' (am '+fmtD(logOf(t,g).paid)+')':'')+'</label>':'')+'<div class="two" style="margin:-4px 0 '+(t.cards[g]?'6':'12')+'px"><button class="btn ghost" style="margin:0" data-card="3" data-g="'+g+'">+ 3er-Karte</button><button class="btn ghost" style="margin:0" data-card="10" data-g="'+g+'">+ 10er-Karte</button></div>'+(t.cards[g]?'<button class="btn warn" style="margin:0 0 12px" data-ccard="'+g+'">Karte stornieren</button>':'')).join('')
+   +histHTML(n)
+   +(()=>{const sg=S.sessions.filter(x=>(x.single||[]).includes(n));return'<div class="sec">Einzelbuchungen ohne Karte</div><div class="card">'+(sg.length?sg.map(x=>'<div class="att" style="justify-content:space-between"><span>'+esc(TYPES[x.type].n)+'</span><span class="small">'+esc(fmtShort(x.day))+', '+esc(x.time)+'</span></div>').join(''):'<span class="small">Keine. Einzelbuchungen tragt ihr beim jeweiligen Termin ein.</span>')+'</div>'})()+'<div class="sec">Darf buchen</div>'
+   +Object.entries(TYPES).map(([k,T])=>'<label class="att"><input type="checkbox" data-allow="'+k+'"'+(t.allowed.includes(k)?' checked':'')+'>'+esc(T.n)+'</label>').join('')
+   +'<button class="btn" data-act="close">Fertig</button>';
+  $('panel').innerHTML=h;$('panel').dataset.team=n;$('panel').dataset.id='';$('sheet').classList.add('on');
+}
+function impfWarn(){
+  const p=me().profile;if(!p||!blocked(me()))return'';
+  return'<div class="warnbox">Buchungen gesperrt: Die Tollwutimpfung war nur bis '+fmtD(p.twBis)+' gültig. Tragt unter Mein Team die neue Impfung ein.</div>';
+}
+function profileDL(p){
+  return'<dl><dt>Name</dt><dd>'+esc(p.vor+' '+p.nach)+'</dd><dt>Geboren</dt><dd>'+fmtD(p.hgeb)+'</dd><dt>Adresse</dt><dd>'+esc(p.str)+', '+esc(p.plz+' '+p.ort)+'</dd><dt>E-Mail</dt><dd>'+esc(p.mail)+'</dd><dt>Handy</dt><dd>'+esc(p.tel)+'</dd><dt>Hund</dt><dd>'+esc(p.hund)+', '+esc(p.rasse)+'</dd><dt>Hund geboren</dt><dd>'+fmtD(p.geb)+' ('+ageTxt(p.geb)+')</dd><dt>Geschlecht</dt><dd>'+esc(p.sex)+', kastriert: '+esc(p.kastr)+'</dd><dt>Impfung allg.</dt><dd>zuletzt '+fmtD(p.impf)+'</dd><dt>Tollwut</dt><dd>zuletzt '+fmtD(p.tw)+', gültig bis '+fmtD(p.twBis)+(expired(p.twBis)?' · <b>abgelaufen</b>':'')+'</dd></dl>';
+}
+function vaccForm(p,pre){
+  return'<div class="vh">Allgemein</div><label for="'+pre+'-impf">Letzte Impfung</label><input id="'+pre+'-impf" type="date" required value="'+esc(p?p.impf:'')+'">'
+   +'<div class="vh">Tollwut</div><div class="two"><div><label for="'+pre+'-tw">Letzte Impfung</label><input id="'+pre+'-tw" type="date" required value="'+esc(p?p.tw:'')+'"></div><div><label for="'+pre+'-twBis">Gültig bis</label><input id="'+pre+'-twBis" type="date" required value="'+esc(p?p.twBis:'')+'"></div></div>';
+}
+function regMissing(){
+  const f=$('f-reg');if(!f)return null;
+  for(const el of f.querySelectorAll('input:not([type=radio]):not([type=checkbox])'))if(!el.value.trim()||!el.checkValidity())return el;
+  for(const n of['sex','kastr'])if(!f.querySelector('input[name='+n+']:checked'))return f.querySelector('input[name='+n+']');
+  if(!$('g-agb').checked)return $('g-agb');
+  return null;
+}
+function regUpdate(){const m=regMissing();if(!$('g-send'))return;$('g-send').disabled=!!m;$('g-hint').style.display=m?'':'none'}
+function readVacc(pre){const o={};for(const k of['impf','tw','twBis'])o[k]=$(pre+'-'+k).value;if(Object.values(o).some(v=>!v))return'Bitte alle Impfdaten ausfüllen.';if(o.twBis<=o.tw)return'„Gültig bis“ muss nach der Tollwutimpfung liegen.';return o}
+function histHTML(n){
+  const t=S.teams[n];if(!t||t.status==='pending')return'';
+  const pvAll=S.privs.filter(v=>v.team===n).sort((a,b)=>b.day.localeCompare(a.day));
+  const pvDone=pvAll.filter(v=>v.st==='bestätigt'&&parse(v.day,v.time)<=new Date());
+  const done=[...pvDone.map(v=>({day:v.day,type:'',mode:'priv',price:v.price,label:pvName(v)})),...(S.hist[n]||[]),...S.sessions.filter(x=>x.present.includes(n)).map(x=>({day:x.day,type:x.type,mode:(x.single||[]).includes(n)?'single':'card'}))].sort((a,b)=>b.day.localeCompare(a.day));
+  const log=t.cardLog||[];
+  const cnt={};for(const h of done)if(h.type)cnt[h.type]=(cnt[h.type]||0)+1;
+  const singles=done.filter(h=>h.mode==='single').length,fin=log.filter(c=>c.st!=='aktiv'&&c.st!=='storniert').length;
+  return'<div class="sec">Historie</div><div class="card"><div class="hs"><div><b>'+done.length+'</b><span>Trainings besucht</span></div><div><b>'+log.filter(c=>c.st!=='storniert').length+'</b><span>Karten gekauft, '+fin+' abgeschlossen</span></div><div><b>'+(singles+pvDone.length)+'</b><span>Einzelbuchungen und Einzeltermine</span></div></div>'
+   +(Object.keys(cnt).length?'<div class="day" style="margin-top:14px">Besuchte Kurse</div>'+Object.entries(cnt).sort((a,b)=>b[1]-a[1]).map(([k,v])=>'<div class="att" style="justify-content:space-between"><span>'+esc(TYPES[k].n)+'</span><b>'+v+'×</b></div>').join(''):'')
+   +(pvAll.length?'<div class="day" style="margin-top:14px">Einzeltermine und Erstanamnesen</div>'+pvAll.map(v=>'<div class="att" style="justify-content:space-between"><span>'+pvName(v)+': '+esc(fmtShort(v.day))+', '+esc(v.time)+' Uhr<br><span class="small">'+esc(v.ort||'')+' · '+eur(v.price)+'</span></span><span class="pill'+(v.st==='bestätigt'?(parse(v.day,v.time)<=new Date()?'':' mine'):v.st==='abgelehnt'?' lock':' wait')+'">'+(v.st==='bestätigt'?(parse(v.day,v.time)<=new Date()?'absolviert':'geplant'):esc(v.st))+'</span></div>').join(''):'')
+   +(log.length?'<div class="day" style="margin-top:14px">Karten</div>'+[...log].sort((a,b)=>b.d.localeCompare(a.d)).map(c=>'<div class="att" style="justify-content:space-between"><span>'+cardName(c.size)+' · '+esc(GSHORT[c.g])+'<br><span class="small">gekauft '+fmtD(c.d)+'</span></span><span class="pill'+(c.st==='aktiv'?' mine':'')+'">'+esc(c.st)+'</span></div>').join(''):'')
+   +(done.length?'<details style="margin-top:12px"><summary><b>Alle Termine ('+done.length+')</b></summary>'+done.map(h=>'<div class="att" style="justify-content:space-between"><span>'+(h.mode==='priv'?h.label:esc(TYPES[h.type].n))+'<br><span class="small">'+esc(fmtShort(h.day))+'</span></span><span class="small">'+(h.mode==='single'?'Einzelbuchung':h.mode==='priv'?h.label+' · '+eur(h.price):'Karte')+'</span></div>').join('')+'</details>':'<p class="small" style="margin:10px 0 0">Noch keine besuchten Trainings.</p>')+'</div>';
+}
+const PRICE={wr:{3:60,10:180},erz:{3:75,10:225},ro:{3:45,10:135}};
+const SPRICE={ruepel:20,erziehung:25,roA:15,roT:15,ro1:15,ro2:15,roTu:15};
+const sp=ty=>SPRICE[ty]??null;
+const eur=v=>v.toLocaleString('de-DE')+' €';
+function sales(){
+  const out=[];
+  for(const [n,t] of Object.entries(S.teams)){
+    for(const c of (t.cardLog||[]))out.push({d:c.d,team:n,kind:'card',g:c.g,size:c.size,st:c.st,paid:c.paid!==''});
+    for(const h of (S.hist[n]||[]))if(h.mode==='single')out.push({d:h.day,team:n,kind:'single',type:h.type,price:sp(h.type)});
+  }
+  for(const v of S.privs)if(v.st!=='abgelehnt')out.push({d:v.day,team:v.team,kind:'priv',pk:v.kind||'einzel',price:v.price,st:v.st||'bestätigt',label:pvName(v)+(v.kind==='anamnese'?' · '+depTxt(v):'')});
+  for(const x of S.sessions)for(const p of (x.single||[]))out.push({d:x.day,team:p,kind:'single',type:x.type,price:sp(x.type)});
+  return out.sort((a,b)=>b.d.localeCompare(a.d)||a.team.localeCompare(b.team,'de'));
+}
+const pvName=v=>v.kind==='anamnese'?'Erstanamnese':'Einzeltermin';
+const depTxt=v=>v.kind==='anamnese'?'Anzahlung '+eur(v.dep||40)+(v.depPaid?' erhalten':' offen'):'';
+const privUp=team=>S.privs.filter(v=>(!team||(v.team===team&&v.st!=='abgelehnt'))&&parse(v.day,v.time)>new Date()).sort((a,b)=>(a.day+a.time).localeCompare(b.day+b.time));
+function privRow(v,showTeam){return'<button class="row" data-priv="'+esc(v.id)+'"><span class="t">'+esc(v.time)+'</span><span><span class="n">'+pvName(v)+(showTeam?' · '+esc(v.team):'')+'</span><br><span class="m">'+esc(fmtShort(v.day))+' · '+esc(v.time)+'–'+esc(v.end)+' · '+(v.ort?esc(v.ort):'Ort folgt')+(v.kind==='anamnese'&&!showTeam?' · '+depTxt(v):'')+'</span></span><span style="display:grid;gap:4px;justify-items:end">'+(v.kind==='anamnese'&&v.st==='offen'?'<span class="pill full">Anzahlung offen</span>':v.st==='offen'?'<span class="pill wait">'+(showTeam?'unbestätigt':'Bitte bestätigen')+'</span>':v.st==='abgelehnt'?'<span class="pill lock">abgelehnt</span>':'<span class="pill mine">bestätigt</span>')+'</span>'+'</button>'}
+function openPriv(id){
+  const v=S.privs.find(x=>x.id===id);if(!v)return;
+  let h='<h3>'+pvName(v)+'</h3><div class="small">'+esc(fmtDay(v.day))+', '+esc(v.time)+'–'+esc(v.end)+' Uhr</div><dl>'+(role==='trainer'?'<dt>Team</dt><dd>'+esc(v.team)+'</dd>':'')+'<dt>Ort</dt><dd>'+(v.ort?esc(v.ort):'wird noch mitgeteilt')+'</dd><dt>Preis</dt><dd>'+eur(v.price)+'</dd>'+(v.kind==='anamnese'?'<dt>Anzahlung</dt><dd>'+eur(v.dep||40)+(v.depPaid?', erhalten am '+fmtD(v.depPaid):', noch offen')+'</dd>':'')+'<dt>Status</dt><dd>'+(v.st==='offen'?(v.kind==='anamnese'?'bestätigt, sobald die Anzahlung eingegangen ist':'wartet auf Bestätigung durch das Team'):v.st==='abgelehnt'?'vom Team abgelehnt':(v.kind==='anamnese'?'bestätigt, Anzahlung erhalten':'vom Team bestätigt'))+'</dd></dl>'+(v.hint?'<div class="warnbox">'+esc(v.hint).replace(/\n/g,'<br>')+'</div>':'');
+  if(role==='trainer'&&v.kind==='anamnese')h+='<label class="att"><input type="checkbox" data-dep="'+esc(v.id)+'"'+(v.depPaid?' checked':'')+'>Anzahlung '+eur(v.dep||40)+' geleistet</label>';
+  if(role==='trainer')h+='<button class="btn ghost" data-pact="mv">Termin verschieben</button><form id="f-mv" class="card" style="display:none;margin-top:10px"><div class="two"><div><label for="m-tag">Neues Datum</label><input id="m-tag" type="date" value="'+esc(v.day)+'"></div><div><label for="m-ort">Ort</label><input id="m-ort" value="'+esc(v.ort||'')+'"></div></div><div class="two"><div><label for="m-von">Beginn</label><input id="m-von" type="time" value="'+esc(v.time)+'"></div><div><label for="m-bis">Ende</label><input id="m-bis" type="time" value="'+esc(v.end)+'"></div></div><button class="btn">Verschiebung speichern</button></form>';
+  if(role==='trainer')h+='<button class="btn warn" data-pact="del">Termin absagen</button>';
+  else if(v.st==='offen'&&v.kind==='anamnese')h+='<p class="small">Bitte überweist die Anzahlung von '+eur(v.dep||40)+'. Sobald sie eingegangen ist, ist der Termin bestätigt.</p>';
+  else if(v.st==='offen')h+='<button class="btn" data-pconf="'+esc(v.id)+'" data-pans="ok">Buchung bestätigen</button><button class="btn ghost" data-pconf="'+esc(v.id)+'" data-pans="no">Termin ablehnen</button><p class="small">Nur für euch sichtbar.';
+  else h+='<p class="small">Nur für euch sichtbar. Absagen bitte bis 24 Stunden vorher, sonst wird eine Ausfallgebühr von 25,00 € fällig.</p>';
+  h+='<button class="btn ghost" data-act="close">Schließen</button>';
+  $('panel').innerHTML=h;$('panel').dataset.priv=id;$('panel').dataset.id='';$('panel').dataset.team='';$('sheet').classList.add('on');
+}
+function newsHTML(n){return'<div class="card news">'+(n.img&&/^data:image\//.test(n.img)?'<img class="nimg" src="'+esc(n.img)+'" alt="">':'')+'<h3>'+esc(n.t)+'</h3><p style="margin:0 0 6px">'+esc(n.b)+'</p><div class="m">'+esc(fmtShort(n.d))+' · '+esc(n.by)+'</div></div>'}
+
+const V={
+  start(){
+    const m=mineList();const next=m[0];
+    const pv=privUp(ME);
+    return impfWarn()+(pv.length?'<div class="sec">Eure Einzeltermine</div>'+pv.map(v=>privRow(v,false)).join(''):'')+'<div class="sec">Dein nächstes Training</div>'+(next?'<button class="card hero" style="width:100%;text-align:left" data-open="'+esc(next.id)+'"><div class="k">'+esc(fmtDay(next.day))+'</div><h3>'+esc(next.time)+' · '+esc(TYPES[next.type].n)+'</h3><div>bis '+endT(next)+' Uhr · '+ortTxt(next)+'</div></button>':'<div class="card">Noch nichts gebucht. Schau unter Termine.</div>')
+    +(m.length>1?'<div class="sec">Weitere Buchungen</div>'+m.slice(1).map(x=>row(x,true)).join(''):'')
+    +'<div class="sec">Eure Karten</div>'+groupsOf(me().allowed).map(g=>cardBox(me().cards[g],g)+(unpaid(me(),g)?'<div class="warnbox" style="margin:-4px 0 12px">Die Zahlung für diese Karte ist noch offen.</div>':'')).join('')
+    +'<div class="sec">Neuigkeiten</div>'+S.news.map(newsHTML).join('')
+    +'<div class="card" style="text-align:center"><b>Gefällt euch das Training?</b><br><span class="small">Wir freuen uns über eure Bewertung.</span>'+reviewBtn()+'</div>';
+  },
+  termine(){
+    const keys=['alle',...me().allowed];if(!keys.includes(filter))filter='alle';
+    const list=upcoming().filter(x=>ok(x.type)&&(filter==='alle'||x.type===filter));
+    const locked=Object.keys(TYPES).length-me().allowed.length;
+    const pv=privUp(ME);
+    return impfWarn()+(pv.length?'<div class="sec" style="margin-top:0">Eure Einzeltermine</div>'+pv.map(v=>privRow(v,false)).join('')+'<div class="sec">Kurse</div>':'')+(locked?'<p class="small" style="margin:0 2px 10px">Ihr seht die Kurse, für die euch das Trainer-Team freigegeben hat. '+locked+' weitere Kursarten sind für euch noch nicht dran.</p>':'')+'<div class="chips">'+keys.map(k=>'<button data-filter="'+k+'" aria-pressed="'+(filter===k)+'">'+(k==='alle'?'Alle':esc(TYPES[k].n))+'</button>').join('')+'</div>'+grouped(list);
+  },
+  infos(){
+    const WD=['Sonntag','Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag'];let lastW=-1;
+    return'<div class="sec">Treffpunkt</div><div class="card">Der Ort kann sich von Training zu Training ändern. Ihr findet ihn immer beim jeweiligen Termin.</div>'
+    +'<div class="sec">Allgemeine Regeln</div><div class="card"><ul class="check"><li>10er- und 3er-Karten haben eine Gültigkeit von 6 Monaten.</li><li>Einzelstunden sind 24 Stunden vorher abzusagen, sonst wird eine Ausfallgebühr in Höhe von 25,00 € fällig.</li><li>Gebuchte Kurse, die nicht im gültigen Zeitfenster abgesagt werden, gelten als gebucht. Kostenlos absagen könnt ihr bis zum Anmeldestopp des Kurses.</li></ul></div>'
+    +'<div class="sec">Packliste</div><div class="card"><ul class="check"><li>Halsband</li><li>Leine</li><li>Leckerchen / Spielzeug</li></ul></div>'
+    +'<div class="sec">Preise</div><div class="card"><table class="pt"><thead><tr><th>Kurskarte</th><th class="r">3er</th><th class="r">10er</th></tr></thead><tbody><tr><td>Welpen- und Rüpelkurs</td><td class="r">60 €</td><td class="r">180 €</td></tr><tr><td>Erziehungskurs</td><td class="r">75 €</td><td class="r">225 €</td></tr><tr><td>Rally Obedience</td><td class="r">45 €</td><td class="r">135 €</td></tr></tbody></table><p class="small" style="margin:8px 0 12px">Karten sind 6 Monate gültig.</p><dl style="margin:0"><dt>Erstanamnese</dt><dd>65 € (ca. 1,5 bis 2 Std.)</dd><dt>Einzelstunde</dt><dd>ab 40 €</dd><dt>Fahrtkosten</dt><dd>0,60 € pro km</dd></dl></div>'
+    +'<div class="sec">Kursplan</div><div class="card"><div class="kp">'+[...PLAN].sort((a,b)=>((a[0]+6)%7)-((b[0]+6)%7)||a[1].localeCompare(b[1])).map(([w,t,ty])=>{const h=(w!==lastW?'<div class="kpd">'+WD[w]+'</div>':'');lastW=w;const e=endT({day:'2026-01-01',time:t,type:ty});return h+'<span class="kpt">'+t+'–'+e+'</span><span class="kpn">'+esc(TYPES[ty].n)+'</span>'}).join('')+'</div></div>'
+    +'<div class="sec">Kontakt</div><div class="card"><b>Hundeschule Underdog</b><br>Sarah Graden<br>Hauptstraße 44, 56299 Ochtendung<br>Telefon <a href="tel:+491705259638">0170 5259638</a><br><a href="mailto:info@hundeschule-underdog.com">info@hundeschule-underdog.com</a><br><a href="https://www.hundeschule-underdog.com/">hundeschule-underdog.com</a><div class="two" style="margin-top:12px"><a class="btn ghost social" href="https://www.instagram.com/underdog_hundeschule" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor"/></svg>Instagram</a><a class="btn ghost social" href="https://www.facebook.com/Underdog-Hundeschule-113440281253769" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M14 8h3V4h-3a4 4 0 0 0-4 4v3H7v4h3v6h4v-6h3l1-4h-4V8z"/></svg>Facebook</a></div>'+reviewBtn()+'</div>';
+  },
+  team(){
+    const p=me().profile,past=S.sessions.filter(x=>x.present.includes(ME)).length;
+    return impfWarn()+'<div class="card">'+(me().kd?'<div class="small">Kundennummer '+esc(me().kd)+'</div>':'')+profileDL(p)+'<dl style="margin-bottom:0"><dt>Freigegeben</dt><dd>'+(me().allowed.map(k=>esc(TYPES[k].n)).join(', ')||'noch keine Kurse')+'</dd></dl></div>'
+    +'<div class="sec">Impfungen</div><form class="card" id="f-impf">'+vaccForm(p,'m')+'<button class="btn">Impfdaten speichern</button></form>'
+    +'<div class="sec">Eure Karten</div><p class="small" style="margin:-4px 2px 10px">Jeder Kursbereich hat eine eigene 3er- oder 10er-Karte. Eine Buchung wird immer von der passenden Karte abgezogen.</p>'+Object.keys(GROUPS).map(g=>cardBox(me().cards[g],g)+(unpaid(me(),g)?'<div class="warnbox" style="margin:-4px 0 12px">Die Zahlung für diese Karte ist noch offen.</div>':'')).join('')
+    +histHTML(ME);
+  },
+  reg(){
+    const f=(id,l,t,ex)=>'<label for="g-'+id+'">'+l+'</label><input id="g-'+id+'" type="'+(t||'text')+'" required'+(ex||'')+'>';
+    const r=(n,l,o)=>'<label>'+l+'</label><div class="radios">'+o.map(v=>'<label><input type="radio" name="'+n+'" value="'+v+'" required>'+v+'</label>').join('')+'</div>';
+    return'<p style="margin:0 2px 6px">Schön, dass ihr bei Underdog trainieren wollt! Nach dem Absenden prüfen wir eure Anmeldung und schalten euch frei.</p><p class="small" style="margin:0 2px 10px">Alle Felder sind Pflichtfelder.</p><form id="f-reg" novalidate><fieldset class="card"><legend>Mensch</legend><div class="two"><div>'+f('vor','Vorname','text',' autocomplete="given-name"')+'</div><div>'+f('nach','Nachname','text',' autocomplete="family-name"')+'</div></div>'+f('hgeb','Geburtsdatum','date',' max="'+ymd(new Date())+'" autocomplete="bday"')
+    +f('str','Straße, Hausnummer','text',' autocomplete="street-address"')+'<div class="two"><div>'+f('plz','PLZ','text',' inputmode="numeric" pattern="[0-9]{5}" autocomplete="postal-code"')+'</div><div>'+f('ort','Ort','text',' autocomplete="address-level2"')+'</div></div>'
+    +f('mail','E-Mail-Adresse (damit meldet ihr euch später an)','email',' autocomplete="email"')+f('tel','Handynummer','tel',' autocomplete="tel"')+f('pw','Passwort (mindestens 8 Zeichen)','password',' minlength="8" autocomplete="new-password"')+f('pw2','Passwort wiederholen','password',' minlength="8" autocomplete="new-password"')+'</fieldset>'
+    +'<fieldset class="card"><legend>Hund</legend>'+f('hund','Name des Hundes')+'<div class="two"><div>'+f('rasse','Rasse')+'</div><div>'+f('geb','Geburtsdatum','date',' max="'+ymd(new Date())+'"')+'</div></div>'
+    +r('sex','Geschlecht',['männlich','weiblich'])+r('kastr','Kastriert',['ja','nein'])+'</fieldset>'
+    +'<fieldset class="card"><legend>Impfungen</legend>'+vaccForm(null,'g')+'<p class="small" style="margin:8px 0 0">Ist die Tollwutimpfung abgelaufen, sind Kursbuchungen gesperrt, bis ihr sie erneuert habt.</p></fieldset>'
+    +'<label class="agb"><input type="checkbox" id="g-agb" required><span>Ich akzeptiere die <u>Allgemeinen Geschäftsbedingungen</u> und habe die <u>Datenschutzerklärung</u> gelesen.</span></label>'
+    +'<button class="btn" id="g-send" disabled>Anmeldung absenden</button><p class="small" id="g-hint" style="margin:8px 2px 0">Bitte alle Felder ausfüllen und AGB sowie Datenschutz bestätigen.</p></form>';
+  },
+  wait(){
+    const p=me().profile;
+    return'<div class="card hero"><h3>Danke, '+esc(p.vor)+' und '+esc(p.hund)+'!</h3><div>Eure Anmeldung ist eingegangen. Sobald das Trainer-Team sie freigegeben hat, seht ihr hier Kurse, Termine und alle Infos.</div></div><div class="card"><b>Eure Angaben</b>'+profileDL(p)+'</div>';
+  },
+  heute(){
+    const keys=['alle',...Object.keys(TYPES)];
+    const list=upcoming().filter(x=>tfilter==='alle'||x.type===tfilter);
+    const pv=privUp();
+    return(pv.length?'<div class="sec" style="margin-top:0">Einzeltermine und Erstanamnesen</div>'+pv.map(v=>privRow(v,true)).join('')+'<div class="sec">Kurse</div>':'')+'<p class="small" style="margin:0 2px 10px">Alle '+upcoming().length+' kommenden Termine. Antippen, um Datum, Uhrzeit, Ort und Teilnehmerzahl zu ändern oder Anwesenheit einzutragen.</p><div class="chips">'+keys.map(k=>'<button data-tfilter="'+k+'" aria-pressed="'+(tfilter===k)+'">'+(k==='alle'?'Alle':esc(TYPES[k].n))+'</button>').join('')+'</div>'+grouped(list);
+  },
+  teams(){
+    return'<input id="t-q" type="search" placeholder="Name oder Kundennummer suchen" value="'+esc(q)+'" aria-label="Team suchen"><p class="small" style="margin:8px 2px">Antippen, um Kurse freizugeben oder eine Karte zu verkaufen.</p><div id="tlist">'+teamRows()+'</div>';
+  },
+  kurse(){
+    const opts=Object.entries(TYPES).map(([k,t])=>'<option value="'+k+'">'+esc(t.n)+'</option>').join('');
+    const tops=Object.keys(S.teams).filter(n=>S.teams[n].status==='ok').sort((a,b)=>a.localeCompare(b,'de')).map(n=>'<option>'+esc(n)+'</option>').join('');
+    return'<div class="sec">Einzeltermin oder Erstanamnese</div><form class="card" id="f-priv"><label for="v-art">Art</label><select id="v-art"><option value="einzel">Einzeltermin</option><option value="anamnese">Erstanamnese (bestätigt erst nach 40 € Anzahlung)</option></select><label for="v-team">Team</label><select id="v-team">'+tops+'</select><div class="two"><div><label for="v-tag">Datum</label><input id="v-tag" type="date" required value="'+ymd(new Date(Date.now()+3*864e5))+'"></div><div><label for="v-preis">Preis (€)</label><input id="v-preis" type="number" min="0" step="0.5" inputmode="decimal" required value="40"></div></div><div class="two"><div><label for="v-von">Beginn</label><input id="v-von" type="time" required value="16:00"></div><div><label for="v-bis">Ende</label><input id="v-bis" type="time" required value="17:00"></div></div><label for="v-ort">Ort</label><input id="v-ort" required placeholder="z. B. Hundeplatz oder bei euch zu Hause"><label for="v-hint">Hinweise</label><textarea id="v-hint" rows="3" placeholder="z. B. Bitte Schleppleine mitbringen"></textarea><p class="small" style="margin:8px 0 0">Der Termin erscheint nur bei diesem Team. Es bekommt beim nächsten Öffnen der App einen Hinweis und muss die Buchung bestätigen.</p><button class="btn">Termin festlegen</button></form>'
+    +'<div class="sec">Neuen Kurstermin anlegen</div><form class="card" id="f-kurs"><label for="k-typ">Kursart</label><select id="k-typ">'+opts+'</select><div class="two"><div><label for="k-tag">Datum</label><input id="k-tag" type="date" required value="'+ymd(new Date(Date.now()+2*864e5))+'"></div><div><label for="k-zeit">Beginn</label><input id="k-zeit" type="time" required value="18:00"></div></div><div class="two"><div><label for="k-bis">Ende</label><input id="k-bis" type="time" required value="19:00"></div><div><label for="k-ort">Ort (optional)</label><input id="k-ort" placeholder="z. B. Hundeplatz"></div></div><div class="two"><div><label for="k-min">Mindestens</label><input id="k-min" type="number" min="1" max="30" value="3"></div><div><label for="k-plaetze">Maximal</label><input id="k-plaetze" type="number" min="1" max="30" value="8"></div></div><button class="btn">Termin veröffentlichen</button></form>'
+    +'<div class="sec">Kursarten und Anmeldestopp</div><p class="small" style="margin:-4px 2px 10px">Der Anmeldestopp gilt für alle Termine der Kursart. Einzelne Termine kannst du beim Termin selbst abweichend einstellen.</p>'+Object.entries(TYPES).map(([k,t])=>{const[d,tm]=rule(k);return'<form class="card f-rule" data-ty="'+k+'"><b>'+esc(t.n)+'</b><br><span class="small">Karte: '+esc(GROUPS[t.g])+' · Standard '+t.min+' bis '+t.cap+' Teams</span><div class="two"><div><label for="r-d-'+k+'">Anmeldestopp</label><select id="r-d-'+k+'">'+[[0,'am Kurstag'],[1,'am Vortag'],[2,'2 Tage vorher'],[3,'3 Tage vorher']].map(([v,l])=>'<option value="'+v+'"'+(v===d?' selected':'')+'>'+l+'</option>').join('')+'</select></div><div><label for="r-t-'+k+'">bis Uhrzeit</label><input id="r-t-'+k+'" type="time" value="'+tm+'"></div></div><button class="btn ghost">Speichern</button></form>'}).join('');
+  },
+  hist(){
+    const all=sales();const now=ymd(new Date()).slice(0,7);
+    const months=[...new Set([now,...all.map(x=>x.d.slice(0,7))])].sort().reverse();
+    if(!months.includes(hmonth))hmonth=now;
+    const mName=m=>new Date(+m.slice(0,4),+m.slice(5)-1,1).toLocaleDateString('de-DE',{month:'long',year:'numeric'});
+    const list=all.filter(x=>x.d.slice(0,7)===hmonth),cards=list.filter(x=>x.kind==='card'&&x.st!=='storniert'),singles=list.filter(x=>x.kind==='single'||x.kind==='priv');
+    const privs=list.filter(x=>x.kind==='priv'),sgl=list.filter(x=>x.kind==='single'),sglSum=sgl.reduce((a,x)=>a+(x.price||0),0),sglNo=sgl.filter(x=>x.price==null).length,sum=cards.reduce((a,c)=>a+(PRICE[c.g]?.[c.size]||0),0)+privs.filter(v=>v.st==='bestätigt').reduce((a,v)=>a+v.price,0)+sglSum;
+    const rows=Object.keys(GROUPS).map(g=>{const a=cards.filter(c=>c.g===g);return'<tr><td>'+esc(GROUPS[g])+'</td><td class="r">'+a.filter(c=>c.size===3).length+'</td><td class="r">'+a.filter(c=>c.size===10).length+'</td><td class="r">'+eur(a.reduce((s,c)=>s+(PRICE[g][c.size]||0),0))+'</td></tr>'}).join('');
+    return'<label for="h-m">Monat</label><select id="h-m">'+months.map(m=>'<option value="'+m+'"'+(m===hmonth?' selected':'')+'>'+esc(mName(m))+'</option>').join('')+'</select>'
+     +'<div class="card" style="margin-top:12px"><div class="hs"><div><b>'+cards.length+'</b><span>Karten verkauft</span></div><div><b>'+singles.length+'</b><span>Einzelbuchungen und Einzeltermine</span></div><div><b>'+eur(sum)+'</b><span>Umsatz gesamt</span></div></div></div>'
+     +(()=>{const pr=k=>privs.filter(v=>v.pk===k&&v.st==='bestätigt');const e=pr('einzel'),a=pr('anamnese');const es=e.reduce((s,v)=>s+v.price,0),as=a.reduce((s,v)=>s+v.price,0);
+       return'<div class="card"><table class="pt"><thead><tr><th>Kurskarte</th><th class="r">3er</th><th class="r">10er</th><th class="r">Summe</th></tr></thead><tbody>'+rows+'</tbody><thead><tr><th style="padding-top:14px">Einzeltraining</th><th class="r" colspan="2" style="padding-top:14px">Anzahl</th><th class="r" style="padding-top:14px">Summe</th></tr></thead><tbody><tr><td>Einzelstunden</td><td class="r" colspan="2">'+e.length+'</td><td class="r">'+eur(es)+'</td></tr><tr><td>Kurs-Einzelbuchungen</td><td class="r" colspan="2">'+sgl.length+'</td><td class="r">'+eur(sglSum)+(sglNo?'*':'')+'</td></tr><tr><td>Erstanamnesen</td><td class="r" colspan="2">'+a.length+'</td><td class="r">'+eur(as)+'</td></tr><tr><td><b>Gesamt</b></td><td class="r" colspan="2"></td><td class="r"><b>'+eur(sum)+'</b></td></tr></tbody></table><p class="small" style="margin:8px 0 0">Gezählt werden bestätigte Termine.'+(sglNo?' * '+sglNo+' Einzelbuchung(en) im Welpenkurs ohne Preis.':'')+'</p></div>'})()
+     +'<div class="sec">Verkäufe im '+esc(mName(hmonth).split(' ')[0])+'</div>'
+     +(list.length?list.map(x=>'<button class="row" style="grid-template-columns:52px minmax(0,1fr) auto" data-team="'+esc(x.team)+'"><span class="m" style="font-weight:800;color:var(--ink)">'+esc(fmtD(x.d).replace(/\d{4}$/,''))+'</span><span><span class="n">'+esc(x.team)+'</span><br><span class="m">'+(x.kind==='card'?cardName(x.size)+' · '+esc(GROUPS[x.g])+(x.st!=='storniert'&&!x.paid?' · <b>unbezahlt</b>':''):x.kind==='priv'?esc(x.label):'Einzelbuchung · '+esc(TYPES[x.type].n))+'</span></span><span class="pill'+(x.st==='storniert'?' lock':'')+'">'+(x.kind==='card'?(x.st==='storniert'?'storniert':eur(PRICE[x.g]?.[x.size]||0)):x.kind==='priv'?(x.st==='offen'?'unbestätigt':eur(x.price)):(x.price==null?'Preis fehlt':eur(x.price)))+'</span></button>').join(''):'<div class="card">Keine Verkäufe in diesem Monat.</div>')
+     +'<p class="small">Umsatz nach den Kartenpreisen eurer Website. Einzeltermine mit dem festgelegten Preis, sobald das Team bestätigt hat. Kurs-Einzelbuchungen: Rüpelkurs 20 €, Erziehungskurs 25 €, Rally Obedience 15 €.</p>';
+  },
+  news(){
+    return'<div class="sec">Neuigkeit an alle Teams</div><form class="card" id="f-news"><label for="n-t">Überschrift</label><input id="n-t" required placeholder="z. B. Training fällt aus"><label for="n-b">Text</label><textarea id="n-b" rows="4" required></textarea><label for="n-img">Bild (optional)</label><input id="n-img" type="file" accept="image/*"><div id="n-prev">'+(newsImg?'<img class="nimg" src="'+esc(newsImg)+'" alt="Vorschau"><button type="button" class="linkbtn" id="n-rm">Bild entfernen</button>':'')+'</div><button class="btn">Posten</button></form><div class="sec">Bisher gepostet</div>'+S.news.map(newsHTML).join('');
+  }
+};
+
+function render(){
+  let gate=false;
+  if(role!=='team'&&role!=='trainer'){gate=true;if(!['login','reg','trreg','noacc','load','setup'].includes(tab))tab='login'}
+  else if(!started){gate=true;tab='load'}
+  else if(role==='team'&&!S.teams[ME]){gate=true;tab='noacc'}
+  else if(role==='trainer'&&['login','reg','trreg','noacc','load','setup','wait'].includes(tab))tab='heute';
+  if(gate){}else if(role==='team'&&me().status==='pending'){tab='wait';gate=true}else if(role==='team'&&['wait','reg','login','trreg','noacc','load','setup'].includes(tab))tab='start';
+  const titles={load:['Underdog',''],setup:['Underdog',''],login:['Anmelden','Hundeschule Underdog'],trreg:['Trainer-Konto','Für das Trainer-Team'],noacc:['Underdog',''],reg:['Anmeldung',''],wait:['Fast geschafft','Wartet auf Freigabe'],start:['Hallo '+(me().profile?me().profile.vor+' & '+me().profile.hund:ME)+'!','Schön, dass ihr da seid'],termine:['Termine','Die nächsten sechs Wochen'],infos:['Infos','Alles für eine reibungslose Zusammenarbeit.'],team:['Mein Team','Mensch und Hund'],heute:['Termine','Alle Termine im Überblick'],teams:['Teams',Object.values(S.teams).filter(t=>t.status!=='pending').length+' Hund-Mensch-Teams'],kurse:['Kurse','Termine anlegen'],news:['Neuigkeiten','Nachrichten an alle Teams'],hist:['Historie','Verkäufe pro Monat']};
+  $('title').textContent=titles[tab][0];$('subtitle').textContent=titles[tab][1];
+  $('tabs').style.display=gate?'none':'';
+  $('tabs').innerHTML=gate?'':TABS[role].map(([k,l])=>'<button data-tab="'+k+'" aria-current="'+(tab===k?'page':'false')+'"><svg viewBox="0 0 24 24">'+ICON[k]+'</svg>'+l+'</button>').join('');
+  $('view').innerHTML=V[tab]();$('view').scrollTop=0;
+  const nq=role==='team'&&!gate&&(!$('sheet').classList.contains('on')||$('panel').dataset.note)&&S.notes&&S.notes[ME];
+  if(nq&&nq.length){const m=nq[0];$('panel').innerHTML='<h3>'+esc(m.t)+'</h3><p>'+esc(m.b)+'</p>'+(m.neu?'<dl><dt>Neuer Termin</dt><dd>'+esc(m.neu)+'</dd><dt>Ort</dt><dd>'+(m.ort?esc(m.ort):'Ort wird noch eingetragen')+'</dd></dl><p class="small">Eure Einheit bleibt gebucht. Passt euch der neue Termin nicht, könnt ihr ihn bis zum Anmeldestopp kostenlos stornieren.</p>':'')+(m.lines?'<dl>'+m.lines.map(([k,v])=>'<dt>'+esc(k)+'</dt><dd>'+esc(v)+'</dd>').join('')+'</dl>':'')+(m.txt?'<div class="warnbox">'+esc(m.txt)+'</div>':'')+(m.priv&&S.privs.some(v=>v.id===m.priv&&v.st==='offen'&&v.kind!=='anamnese')?'<button class="btn" data-pconf="'+esc(m.priv)+'" data-pans="ok">Buchung bestätigen</button><button class="btn ghost" data-pconf="'+esc(m.priv)+'" data-pans="no">Termin ablehnen</button><button class="btn ghost" data-act="ack">Später entscheiden</button>':'')+(nq.length>1?'<p class="small">Noch '+(nq.length-1)+(nq.length===2?' weiterer Hinweis.':' weitere Hinweise.')+'</p>':'')+(m.priv&&S.privs.some(v=>v.id===m.priv&&v.st==='offen'&&v.kind!=='anamnese')?'':'<button class="btn" data-act="ack">Verstanden</button>');$('panel').dataset.id='';$('panel').dataset.team='';$('panel').dataset.note='1';$('sheet').classList.add('on')}
+}
+function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.remove('on'),2200)}
+function close(){$('sheet').classList.remove('on');$('panel').dataset.note='';if(deferred){deferred=false;setTimeout(()=>{if(!$('sheet').classList.contains('on'))render()},0)}}
+function open(id){
+  const x=S.sessions.find(s=>s.id===id);if(!x)return;
+  const T=TYPES[x.type];const free=x.cap-x.people.length;
+  const hours=(parse(x.day,x.time)-new Date())/36e5;
+  let h='<h3>'+esc(T.n)+'</h3><div class="small">'+esc(fmtDay(x.day))+', '+esc(x.time)+'–'+endT(x)+' Uhr</div>'+(T.d?'<p>'+esc(T.d)+'</p>':'')+''+(role==='team'&&(x.hints||[]).length&&x.people.includes(ME)?'<div class="warnbox">'+x.hints.map(h=>esc(h.txt)).join('<br>')+'</div>':'')+'<dl><dt>Ort</dt><dd>'+ortTxt(x)+'</dd><dt>Plätze</dt><dd>'+x.people.length+' von '+x.cap+' belegt'+(x.wait.length?', '+x.wait.length+' auf Warteliste':'')+'</dd><dt>Anmeldung bis</dt><dd>'+esc(stopTxt(x))+'</dd><dt>Findet statt</dt><dd>ab '+x.min+' Teams'+(x.people.length<x.min?' · noch '+(x.min-x.people.length)+(x.min-x.people.length===1?' fehlt':' fehlen'):' · gesichert')+'</dd></dl>';
+  if(role==='team'){
+    if(x.people.includes(ME)){
+      h+=!closed(x)?'<button class="btn warn" data-act="cancel">Buchung stornieren</button><p class="small">Kostenlos bis '+esc(stopTxt(x))+'. Die Einheit geht zurück auf eure Karte für '+esc(GROUPS[T.g])+'.</p>':'<button class="btn" disabled>Stornieren nicht mehr möglich</button><p class="small">Der Anmeldestopp ist vorbei, die Buchung gilt als gebucht und die Einheit wird abgezogen.</p>';
+    }else if(x.wait.includes(ME)){
+      h+='<button class="btn ghost" data-act="unwait">Von Warteliste nehmen</button><p class="small">Du bist auf Platz '+(x.wait.indexOf(ME)+1)+'. Wird ein Platz frei, rückst du automatisch nach.</p>';
+    }else if(!ok(x.type)){
+      h+='<button class="btn" disabled>Nicht für euch freigegeben</button><p class="small">Sprich das Trainer-Team an, wenn ihr diesen Kurs machen möchtet.</p>';
+    }else if(closed(x)){
+      h+='<button class="btn" disabled>Anmeldeschluss vorbei</button><p class="small">Anmeldungen waren bis '+esc(stopTxt(x))+' möglich.</p>';
+    }else if(free>0){
+      if(blocked(me())){h+='<button class="btn" disabled>Buchung gesperrt</button><p class="small">Die Tollwutimpfung ist abgelaufen. Bitte unter Mein Team aktualisieren.</p>'}else{
+      const c=cardOf(me(),x.type);const no=!cardOk(c);
+      h+='<button class="btn" data-act="book"'+(no?' disabled':'')+'>Verbindlich buchen · 1 Einheit</button><p class="small">'+(no?'Eure Karte für '+esc(GROUPS[T.g])+' ist '+(c&&c.left>0?'abgelaufen':'aufgebraucht')+'. Eine neue 3er- oder 10er-Karte gibt es vor Ort.':'Wird von eurer Karte für '+esc(GROUPS[T.g])+' abgezogen. Danach noch '+(c.left-1)+' übrig.')+'</p>';}
+    }else h+='<button class="btn ghost" data-act="wait"'+(blocked(me())?' disabled':'')+'>Auf die Warteliste</button>';
+  }else{
+    h+='<div class="sec">Termin bearbeiten</div><div class="two"><div><label for="s-tag">Datum</label><input id="s-tag" type="date" value="'+esc(x.day)+'"></div><div><label for="s-ort">Ort</label><input id="s-ort" value="'+esc(x.ort||'')+'" placeholder="z. B. Hundeplatz"></div></div><div class="two"><div><label for="s-von">Beginn</label><input id="s-von" type="time" value="'+esc(x.time)+'"></div><div><label for="s-bis">Ende</label><input id="s-bis" type="time" value="'+esc(endT(x))+'"></div></div><div class="two"><div><label for="s-min">Mindestens</label><input id="s-min" type="number" min="1" max="30" value="'+x.min+'"></div><div><label for="s-max">Maximal</label><input id="s-max" type="number" min="1" max="30" value="'+x.cap+'"></div></div><div class="two"><div><label for="s-stopd">Anmeldestopp Datum</label><input id="s-stopd" type="date" value="'+ymd(stopOf(x))+'"></div><div><label for="s-stopt">Uhrzeit</label><input id="s-stopt" type="time" value="'+pad(stopOf(x).getHours())+':'+pad(stopOf(x).getMinutes())+'"></div></div><button class="btn" data-act="edit">Änderungen speichern</button>'
+     +'<div class="sec">Hinweis an alle Teilnehmer</div><div class="card"><label for="s-hint">Nachricht bei kurzfristigen Änderungen</label><textarea id="s-hint" rows="3" placeholder="z. B. Bitte heute Gummistiefel mitbringen, der Platz ist nass."></textarea><button class="btn" data-act="hint">An '+x.people.length+(x.people.length===1?' Team':' Teams')+' senden</button>'+((x.hints||[]).length?'<p class="small" style="margin:10px 0 0">Bereits gesendet: '+x.hints.map(h=>esc(h.txt)).join(' · ')+'</p>':'')+'</div>'
+     +'<div class="sec">Kurs zusammenlegen</div><div class="card">'+(x.people.length<x.min?'<div class="warnbox" style="margin-bottom:8px">Mindestzahl nicht erreicht: '+x.people.length+' von '+x.min+' Teams.</div>':'')+'<label for="s-merge">Teams verschieben zu</label><select id="s-merge">'+upcoming().filter(o=>o!==x).sort((a,b)=>(a.day===x.day?0:1)-(b.day===x.day?0:1)||(a.day+a.time).localeCompare(b.day+b.time)).map(o=>'<option value="'+esc(o.id)+'">'+esc(fmtShort(o.day))+', '+esc(o.time)+' · '+esc(TYPES[o.type].n)+' ('+o.people.length+'/'+o.cap+')</option>').join('')+'</select><p class="small" style="margin:8px 0 0">Alle '+x.people.length+' Teams wechseln in den gewählten Termin und bekommen beim nächsten Öffnen der App einen Hinweis. Dieser Termin entfällt. Die Einheiten bleiben gebucht.</p><button class="btn" data-act="merge">Zusammenlegen</button></div>'
+     +'<div class="sec">Team eintragen</div><div class="card"><label for="s-add">Team</label><select id="s-add">'+Object.keys(S.teams).filter(n=>S.teams[n].status==='ok'&&S.teams[n].allowed.includes(x.type)&&!x.people.includes(n)).sort((a,b)=>a.localeCompare(b,'de')).map(n=>'<option>'+esc(n)+'</option>').join('')+'</select><label for="s-mode">Abrechnung</label><select id="s-mode"><option value="card">Von der Karte abziehen</option><option value="single">Einzelbuchung ohne Karte</option></select><button class="btn ghost" data-act="add">Eintragen</button></div>'
+     +'<div class="sec">Anwesenheit</div>'+(x.people.length?x.people.map((p,i)=>'<label class="att"><input type="checkbox" data-present="'+i+'"'+(x.present.includes(p)?' checked':'')+'>'+esc(p)+((x.single||[]).includes(p)?' <span class="pill wait">Einzel</span>':'')+'</label>').join(''):'<p class="small">Noch keine Anmeldungen.</p>')
+     +(x.wait.length?'<div class="sec">Warteliste</div>'+x.wait.map(p=>'<div class="att">'+esc(p)+'</div>').join(''):'')
+     +'<button class="btn warn" data-act="drop">Termin absagen</button>';
+  }
+  h+='<button class="btn ghost" data-act="close">Schließen</button>';
+  $('panel').innerHTML=h;$('panel').dataset.id=id;$('panel').dataset.team='';$('sheet').classList.add('on');
+}
+function notify(list,msg){S.notes=S.notes||{};for(const p of list)(S.notes[p]=S.notes[p]||[]).push(msg)}
+function act(a){
+  const id=$('panel').dataset.id;const x=S.sessions.find(s=>s.id===id);
+  if(a==='close'){close();if(tab==='teams')render();return}
+  if(a==='ack'){const q=(S.notes||{})[ME]||[];q.shift();save();close();render();return}
+  if(a==='merge'){
+    const t=S.sessions.find(s=>s.id===$('s-merge').value);if(!t)return toast('Bitte einen Zieltermin wählen.');
+    const moved=x.people.filter(p=>!t.people.includes(p));
+    t.people.push(...moved);t.single=[...new Set([...(t.single||[]),...(x.single||[]).filter(p=>moved.includes(p))])];
+    for(const p of x.wait)if(!t.people.includes(p)&&!t.wait.includes(p))t.wait.push(p);
+    if(t.people.length>t.cap)t.cap=t.people.length;
+    t.merged=[...new Set([...(t.merged||[]),TYPES[x.type].n])];
+    S.notes=S.notes||{};
+    const msg={t:'Kurs zusammengelegt',b:'Euer '+TYPES[x.type].n+' am '+fmtShort(x.day)+' um '+x.time+' Uhr wird mit '+TYPES[t.type].n+' zusammengelegt, weil die Mindestteilnehmerzahl nicht erreicht wurde.',neu:fmtDay(t.day)+', '+t.time+'–'+endT(t)+' Uhr',ort:t.ort||''};
+    for(const p of [...x.people,...x.wait])(S.notes[p]=S.notes[p]||[]).push(msg);
+    S.sessions=S.sessions.filter(s=>s!==x);save();close();render();
+    toast('Zusammengelegt. '+x.people.length+(x.people.length===1?' Team wird':' Teams werden')+' per Popup informiert.');return;
+  }
+  if(a==='book'){x.people.push(ME);cardOf(me(),x.type).left--;toast('Gebucht! Bis '+fmtShort(x.day)+'.')}
+  if(a==='cancel'){const wasSingle=(x.single||[]).includes(ME);x.people=x.people.filter(p=>p!==ME);x.single=(x.single||[]).filter(p=>p!==ME);if(!wasSingle){const c=cardOf(me(),x.type);if(c)c.left++}const n=x.wait.shift();if(n){x.people.push(n);const c=S.teams[n]&&cardOf(S.teams[n],x.type);if(c)c.left--}toast('Storniert. Einheit gutgeschrieben.')}
+  if(a==='edit'){
+    const wasClosed=closed(x),before={day:x.day,time:x.time,end:endT(x),ort:x.ort||''};
+    const mn=Math.max(1,+$('s-min').value||1),mx=Math.max(1,+$('s-max').value||1),day=$('s-tag').value,von=$('s-von').value,bis=$('s-bis').value;
+    if(!day||!von||!bis)return toast('Bitte Datum, Beginn und Ende ausfüllen.');
+    if(bis<=von)return toast('Das Ende muss nach dem Beginn liegen.');
+    if(mn>mx)return toast('Mindestzahl darf nicht über der Maximalzahl liegen.');
+    if(mx<x.people.length)return toast('Schon '+x.people.length+' Teams gebucht. Maximal darf nicht darunter liegen.');
+    const sd=$('s-stopd').value,st=$('s-stopt').value;if(!sd||!st)return toast('Bitte den Anmeldestopp ausfüllen.');if(parse(sd,st)>parse(day,von))return toast('Der Anmeldestopp muss vor dem Kursbeginn liegen.');
+    const oldDefault=ymd(stopOf(Object.assign({},x,{stop:'',day})))+'T'+(()=>{const d=stopOf(Object.assign({},x,{stop:'',day}));return pad(d.getHours())+':'+pad(d.getMinutes())})();
+    x.stop=(sd+'T'+st)===oldDefault?'':sd+'T'+st;
+    x.day=day;x.time=von;x.end=bis;x.ort=$('s-ort').value.trim();x.min=mn;x.cap=mx;
+    while(x.wait.length&&x.people.length<x.cap){const n=x.wait.shift();x.people.push(n);const c=S.teams[n]&&cardOf(S.teams[n],x.type);if(c)c.left--}
+    const lines=[];
+    if(before.day!==x.day)lines.push(['Datum',fmtDay(before.day)+' → '+fmtDay(x.day)]);
+    if(before.time!==x.time||before.end!==endT(x))lines.push(['Uhrzeit',before.time+'–'+before.end+' → '+x.time+'–'+endT(x)+' Uhr']);
+    if(before.ort!==(x.ort||''))lines.push(['Ort',(before.ort||'noch offen')+' → '+(x.ort||'noch offen')]);
+    if(wasClosed&&lines.length&&x.people.length){notify(x.people,{t:'Änderung an eurem Termin',b:'Euer '+TYPES[x.type].n+' am '+fmtShort(before.day)+' wurde geändert.',lines});toast('Gespeichert. '+x.people.length+(x.people.length===1?' Team wird':' Teams werden')+' per Popup informiert.')}
+    else toast('Termin gespeichert. Die Teams sehen die Änderung sofort.');
+  }
+  if(a==='hint'){
+    const txt=$('s-hint').value.trim();if(!txt)return toast('Bitte einen Hinweis eingeben.');if(!x.people.length)return toast('Noch keine Teilnehmer angemeldet.');
+    x.hints=[...(x.hints||[]),{d:new Date().toISOString(),txt}];
+    notify(x.people,{t:'Hinweis zu eurem Termin',b:TYPES[x.type].n+' am '+fmtDay(x.day)+', '+x.time+' Uhr',txt});
+    toast('Hinweis an '+x.people.length+(x.people.length===1?' Team':' Teams')+' gesendet.');
+  }
+  if(a==='add'){
+    const n=$('s-add').value;if(!n)return toast('Kein passendes Team verfügbar.');
+    if(x.people.length>=x.cap)return toast('Termin ist voll. Erhöht zuerst die Maximalzahl.');
+    if($('s-mode').value==='card'){const c=cardOf(S.teams[n],x.type);if(!cardOk(c))return toast(n+' hat keine gültige Karte. Als Einzelbuchung eintragen?');c.left--;x.people.push(n);toast(n+' eingetragen, 1 Einheit abgezogen.')}
+    else{x.people.push(n);x.single=[...(x.single||[]),n];toast(n+' als Einzelbuchung eingetragen.')}
+    x.wait=x.wait.filter(p=>p!==n);
+  }
+  if(a==='wait'){x.wait.push(ME);toast('Du stehst auf der Warteliste.')}
+  if(a==='unwait'){x.wait=x.wait.filter(p=>p!==ME);toast('Von der Warteliste genommen.')}
+  if(a==='drop'){if(x.people.length)notify(x.people,{t:'Termin abgesagt',b:'Euer '+TYPES[x.type].n+' am '+fmtDay(x.day)+' um '+x.time+' Uhr fällt aus.',txt:'Gebuchte Einheiten wurden euren Karten gutgeschrieben.'});for(const p of x.people){if((x.single||[]).includes(p))continue;const c=S.teams[p]&&cardOf(S.teams[p],x.type);if(c)c.left++}S.sessions=S.sessions.filter(s=>s!==x);S.news.unshift({t:'Abgesagt: '+TYPES[x.type].n+' am '+fmtShort(x.day),b:'Der Termin um '+x.time+' Uhr fällt aus. Gebuchte Einheiten wurden gutgeschrieben.',d:ymd(new Date()),by:'Trainer-Team'});toast('Termin abgesagt, Teams informiert.');close()}
+  save();render();if(a!=='drop')open(id);
+}
+
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button,[data-present]');if(!b)return;
+  if(b.id==='n-rm'){newsImg='';$('n-prev').innerHTML='';$('n-img').value='';return}
+  if(b.dataset.tab){tab=b.dataset.tab;close();render();return}
+  if(b.dataset.filter){filter=b.dataset.filter;render();return}
+  if(b.dataset.tfilter){tfilter=b.dataset.tfilter;render();return}
+  if(b.dataset.open){open(b.dataset.open);return}
+  if(b.dataset.priv){openPriv(b.dataset.priv);return}
+  if(b.dataset.pconf){const v=S.privs.find(x=>x.id===b.dataset.pconf);if(!v)return;v.st=b.dataset.pans==='ok'?'bestätigt':'abgelehnt';v.at=ymd(new Date());const q=(S.notes||{})[ME]||[];if(q[0]&&q[0].priv===v.id)q.shift();save();close();render();toast(v.st==='bestätigt'?'Danke! Euer Einzeltermin ist bestätigt.':'Termin abgelehnt. Das Trainer-Team wird informiert.');return}
+  if(b.dataset.pact==='mv'){const f=$('f-mv');f.style.display=f.style.display==='none'?'':'none';if(f.style.display==='')$('m-tag').focus();return}
+  if(b.dataset.pact==='del'){const v=S.privs.find(x=>x.id===$('panel').dataset.priv);if(!v)return;if(!b.dataset.armed){b.dataset.armed='1';b.textContent='Wirklich absagen? Nochmal tippen';return}S.privs=S.privs.filter(x=>x!==v);notify([v.team],{t:'Einzeltermin abgesagt',b:'Euer Einzeltermin am '+fmtDay(v.day)+' um '+v.time+' Uhr fällt aus.'});save();close();render();toast('Einzeltermin abgesagt, '+v.team+' wird informiert.');return}
+  if(b.dataset.team){openTeam(b.dataset.team);return}
+  if(b.dataset.ccard){const n=$('panel').dataset.team,g=b.dataset.ccard;if(!b.dataset.armed){b.dataset.armed='1';b.textContent='Wirklich stornieren? Nochmal tippen';return}const c=S.teams[n].cards[g];for(const l of (S.teams[n].cardLog||[]))if(l.g===g&&l.st==='aktiv')l.st='storniert';delete S.teams[n].cards[g];save();openTeam(n);toast(cardName(c.size)+' '+GROUPS[g]+' storniert.');return}
+  if(b.dataset.tact){const n=$('panel').dataset.team;if(b.dataset.tact==='approve'){
+    const kd=$('p-kd').value.trim();if(!kd){$('p-kd').focus();return toast('Bitte eine Kundennummer vergeben.')}
+    if(kdTaken(kd,n)){$('p-kd').focus();return toast('Diese Kundennummer ist schon vergeben.')}
+    const al=[...document.querySelectorAll('[data-pallow]:checked')].map(c=>c.dataset.pallow);if(!al.length)return toast('Bitte mindestens einen Kurs zuordnen.');
+    const t=S.teams[n];t.kd=kd;t.allowed=al;t.cards={};for(const g of Object.keys(GROUPS)){const v=+$('p-card-'+g).value;if(v){t.cards[g]={size:v,left:v,bis:in6m()};t.cardLog=[...(t.cardLog||[]),{d:ymd(new Date()),g,size:v,st:'aktiv',paid:''}]}}
+    t.status='ok';save();openTeam(n);toast(n+' freigegeben mit Kundennummer '+kd+'.')}else{delete S.teams[n];save();close();render();toast('Anmeldung abgelehnt.')}return}
+  if(b.dataset.card){const n=$('panel').dataset.team,t=S.teams[n],c=+b.dataset.card,g=b.dataset.g;const old=t.cards[g];t.cardLog=t.cardLog||[];for(const l of t.cardLog)if(l.g===g&&l.st==='aktiv')l.st=old&&old.left>0&&!expired(old.bis)?'übertragen':(old&&expired(old.bis)?'abgelaufen':'aufgebraucht');t.cardLog.push({d:ymd(new Date()),g,size:c,st:'aktiv',paid:''});t.cards[g]={size:c,left:(old&&!expired(old.bis)?old.left:0)+c,bis:in6m()};save();openTeam(n);toast(cardName(c)+' '+GROUPS[g]+' für '+n+' verbucht.');return}
+  if(b.dataset.act){act(b.dataset.act);return}
+});
+document.addEventListener('change',e=>{
+  const c=e.target;
+  if(c.dataset.cpay){const n=$('panel').dataset.team,t=S.teams[n],l=logOf(t,c.dataset.cpay);if(l){l.paid=c.checked?ymd(new Date()):'';save();render();openTeam(n);toast(c.checked?'Karte als bezahlt markiert.':'Karte wieder als unbezahlt markiert.')}return}
+  if(c.dataset.dep){const v=S.privs.find(x=>x.id===c.dataset.dep);if(v){v.depPaid=c.checked?ymd(new Date()):'';if(v.st!=='abgelehnt')v.st=c.checked?'bestätigt':'offen';if(c.checked)notify([v.team],{t:'Erstanamnese bestätigt',b:'Eure Anzahlung von '+eur(v.dep||40)+' ist eingegangen. Die Erstanamnese ist bestätigt.',lines:[['Termin',fmtDay(v.day)+', '+v.time+'–'+v.end+' Uhr'],['Ort',v.ort||'wird noch mitgeteilt']]});save();render();openPriv(v.id);toast(c.checked?'Anzahlung erhalten, Termin bestätigt. Das Team wird informiert.':'Anzahlung wieder offen, Termin unbestätigt.')}return}
+  if(c.dataset.allow){const t=S.teams[$('panel').dataset.team];t.allowed=c.checked?[...new Set([...t.allowed,c.dataset.allow])]:t.allowed.filter(k=>k!==c.dataset.allow);save();return}
+  if(c.dataset.present===undefined)return;
+  const x=S.sessions.find(s=>s.id===$('panel').dataset.id);const p=x.people[+c.dataset.present];
+  x.present=c.checked?[...new Set([...x.present,p])]:x.present.filter(q=>q!==p);save();
+});
+$('sheet').addEventListener('click',e=>{if(e.target.id==='sheet'){close();if(tab==='teams')render()}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
+document.addEventListener('input',()=>regUpdate());
+document.addEventListener('change',e=>{
+  if(e.target.id==='v-art'){if(e.target.value==='anamnese'){$('v-preis').value=65;$('v-bis').value=(()=>{const[h,m]=$('v-von').value.split(':').map(Number);return pad(Math.min(23,h+2))+':'+pad(m)})()}else{$('v-preis').value=40;$('v-bis').value=(()=>{const[h,m]=$('v-von').value.split(':').map(Number);return pad(Math.min(23,h+1))+':'+pad(m)})()}return}
+  if(e.target.id==='h-m'){hmonth=e.target.value;render();return}
+  if(e.target.id!=='n-img')return;const f=e.target.files&&e.target.files[0];if(!f)return;
+  if(!/^image\//.test(f.type))return toast('Bitte eine Bilddatei wählen.');
+  const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,900/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);newsImg=c.toDataURL('image/jpeg',.78);$('n-prev').innerHTML='<img class="nimg" src="'+newsImg+'" alt="Vorschau"><button type="button" class="linkbtn" id="n-rm">Bild entfernen</button>'};im.onerror=()=>toast('Das Bild konnte nicht gelesen werden.');im.src=r.result};r.readAsDataURL(f);
+});document.addEventListener('change',()=>regUpdate());
+document.addEventListener('input',e=>{if(e.target.id==='t-q'){q=e.target.value;$('tlist').innerHTML=teamRows()}});
+document.addEventListener('submit',e=>{
+  e.preventDefault();
+  if(e.target.id==='f-reg'){
+    const miss=regMissing();if(miss){miss.focus();return toast('Bitte alle Pflichtfelder ausfüllen.')}
+    const g=k=>$('g-'+k).value.trim();const v=readVacc('g');if(typeof v==='string')return toast(v);
+    const sex=document.querySelector('input[name=sex]:checked'),ka=document.querySelector('input[name=kastr]:checked');
+    const p={vor:g('vor'),nach:g('nach'),hgeb:g('hgeb'),str:g('str'),plz:g('plz'),ort:g('ort'),mail:g('mail'),tel:g('tel'),hund:g('hund'),rasse:g('rasse'),geb:g('geb'),sex:sex.value,kastr:ka.value,...v};
+    const pw=$('g-pw').value;if(pw.length<8){$('g-pw').focus();return toast('Das Passwort braucht mindestens 8 Zeichen.')}if(pw!==$('g-pw2').value){$('g-pw2').focus();return toast('Die Passwörter stimmen nicht überein.')}
+    pendingReg={p};$('g-send').disabled=true;FB.createUserWithEmailAndPassword(auth,p.mail,pw).catch(er=>{pendingReg=null;$('g-send').disabled=false;toast(authErr(er))});return;
+  }
+  if(e.target.classList.contains('f-rule')){const k=e.target.dataset.ty,t=$('r-t-'+k).value;if(!t)return toast('Bitte eine Uhrzeit angeben.');S.rules[k]=[+$('r-d-'+k).value,t];save();toast('Anmeldestopp für '+TYPES[k].n+': '+ruleTxt(k)+'.');return}
+  if(e.target.id==='f-mv'){
+    const v=S.privs.find(x=>x.id===$('panel').dataset.priv);if(!v)return;
+    const day=$('m-tag').value,time=$('m-von').value,end=$('m-bis').value,ort=$('m-ort').value.trim();
+    if(!day||!time||!end)return toast('Bitte Datum, Beginn und Ende angeben.');if(end<=time)return toast('Das Ende muss nach dem Beginn liegen.');
+    if(day===v.day&&time===v.time&&end===v.end&&ort===(v.ort||''))return toast('Es wurde nichts geändert.');
+    const old=fmtDay(v.day)+', '+v.time+'–'+v.end+' Uhr';
+    v.day=day;v.time=time;v.end=end;v.ort=ort;
+    const reconf=v.kind!=='anamnese'&&v.st!=='abgelehnt';if(reconf)v.st='offen';
+    notify([v.team],{priv:reconf?v.id:'',t:pvName(v)+' verschoben',b:(v.kind==='anamnese'?'Eure ':'Euer ')+pvName(v)+(reconf?' wurde verschoben. Bitte bestätigt den neuen Termin.':' wurde verschoben.'),lines:[['Bisher',old],['Neu',fmtDay(day)+', '+time+'–'+end+' Uhr'],['Ort',ort||'wird noch mitgeteilt']]});
+    save();render();openPriv(v.id);toast('Termin verschoben. '+v.team+' wird per Popup informiert.');return;
+  }
+  if(e.target.id==='f-priv'){
+    const kind=$('v-art').value==='anamnese'?'anamnese':'einzel',team=$('v-team').value,day=$('v-tag').value,time=$('v-von').value,end=$('v-bis').value,price=parseFloat($('v-preis').value),ort=$('v-ort').value.trim(),hint=$('v-hint').value.trim();
+    if(!team)return toast('Bitte ein Team wählen.');if(!day||!time||!end||!ort||isNaN(price))return toast('Bitte Datum, Uhrzeit, Ort und Preis ausfüllen.');if(end<=time)return toast('Das Ende muss nach dem Beginn liegen.');
+    const v={id:'p'+Date.now(),kind,team,day,time,end,price,ort,hint,st:'offen'};if(kind==='anamnese'){v.dep=40;v.depPaid=''}S.privs.push(v);
+    notify([team],{priv:v.id,t:kind==='anamnese'?'Neue Erstanamnese':'Neuer Einzeltermin',b:kind==='anamnese'?'Für euch wurde eine Erstanamnese festgelegt. Sie ist bestätigt, sobald die Anzahlung von 40 € eingegangen ist.':'Für euch wurde ein Einzeltermin festgelegt. Bitte bestätigt die Buchung.',lines:[['Termin',fmtDay(day)+', '+time+'–'+end+' Uhr'],['Ort',ort],['Preis',eur(price)]].concat(kind==='anamnese'?[['Anzahlung','40 € vorab']]:[]),txt:hint||''});
+    save();toast(pvName(v)+' für '+team+' festgelegt.');tab='heute';render();return;
+  }
+  if(e.target.id==='f-kd'){const n=$('panel').dataset.team,kd=$('t-kd').value.trim();if(!kd)return toast('Kundennummer darf nicht leer sein.');if(kdTaken(kd,n))return toast('Diese Kundennummer ist schon vergeben.');S.teams[n].kd=kd;save();toast('Kundennummer gespeichert.');return}
+  if(e.target.id==='f-impf'||e.target.id==='f-timpf'){
+    const t=e.target.id==='f-impf'?me():S.teams[$('panel').dataset.team];const v=readVacc(e.target.id==='f-impf'?'m':'t');if(typeof v==='string')return toast(v);
+    Object.assign(t.profile,v);save();if(e.target.id==='f-impf')render();else openTeam($('panel').dataset.team);toast(blocked(t)?'Gespeichert. Die Tollwutimpfung ist weiterhin abgelaufen.':'Impfdaten gespeichert. Buchen ist wieder möglich.');return;
+  }
+  if(e.target.id==='f-kurs'){
+    const ty=$('k-typ').value,day=$('k-tag').value,time=$('k-zeit').value,cap=Math.max(1,+$('k-plaetze').value||1),mn=Math.max(1,+$('k-min').value||1),bis=$('k-bis').value;
+    if(!bis||bis<=time)return toast('Das Ende muss nach dem Beginn liegen.');if(mn>cap)return toast('Mindestzahl darf nicht über der Maximalzahl liegen.');
+    if(!day||!time)return;
+    S.sessions.push({id:day+'-'+ty+'-'+time.replace(':','')+'-'+Date.now(),day,time,type:ty,end:bis,ort:$('k-ort').value.trim(),cap,min:mn,people:[],wait:[],present:[]});
+    save();toast('Termin veröffentlicht. Teams können jetzt buchen.');tab='heute';render();
+  }
+  if(e.target.id==='f-news'){
+    const t=$('n-t').value.trim(),b=$('n-b').value.trim();if(!t||!b)return;
+    const it={t,b,d:ymd(new Date()),by:'Trainer-Team',ts:Date.now()};if(newsImg)it.img=newsImg;S.news.unshift(it);
+    if(!save()){S.news.shift();return toast('Das Bild ist zu groß. Bitte ein kleineres wählen.')}
+    newsImg='';toast('Gepostet. Alle Teams sehen es auf der Startseite.');render();
+  }
+});
+{const _vs=V;}
+Object.assign(V,{
+  load(){return'<div class="card">Einen Moment, die Daten werden geladen …</div>'},
+  setup(){return'<div class="card hero"><h3>Noch nicht verbunden</h3><div>Die App ist noch nicht mit der Datenbank verbunden.</div></div>'},
+  login(){return'<div class="card hero"><h3>Willkommen bei Underdog</h3><div>Meldet euch mit eurer E-Mail-Adresse und eurem Passwort an.</div></div>'
+    +'<form id="f-login" class="card"><label for="l-mail">E-Mail-Adresse</label><input id="l-mail" type="email" autocomplete="email" required><label for="l-pw">Passwort</label><input id="l-pw" type="password" autocomplete="current-password" required><button class="btn">Anmelden</button><p class="small" style="margin:8px 0 0;text-align:center"><button type="button" class="linkbtn" id="l-forgot">Passwort vergessen?</button></p></form>'
+    +'<div class="sec">Neu bei Underdog?</div><button class="btn" data-auth="reg">Als neues Team registrieren</button>'
+    +'<p class="small" style="text-align:center;margin-top:18px"><button class="linkbtn" data-auth="trreg">Konto für das Trainer-Team anlegen</button></p>'},
+  trreg(){return'<p class="small" style="margin:0 2px 10px"><button class="linkbtn" data-auth="login">Zurück zur Anmeldung</button></p><div class="card"><p style="margin-top:0">Nur für das Trainer-Team. Das allererste Konto wird automatisch zum Trainer-Konto. Weitere Trainer schaltet ihr im Trainer-Bereich unter <b>Kurse</b> frei, am besten bevor sie sich hier ein Konto anlegen.</p><form id="f-trreg"><label for="tr-m">E-Mail-Adresse</label><input id="tr-m" type="email" autocomplete="email" required>'+pwF('tr-pw','Passwort (mindestens 8 Zeichen)','new-password')+pwF('tr-pw2','Passwort wiederholen','new-password')+'<button class="btn">Konto anlegen</button></form></div>'},
+  noacc(){return'<div class="card hero"><h3>Noch kein Zugang</h3><div>Für '+esc(EMAIL)+' gibt es noch kein freigeschaltetes Team- oder Trainer-Konto.</div></div><div class="card"><p style="margin-top:0">Gehörst du zum Trainer-Team, muss deine E-Mail-Adresse im Trainer-Bereich unter <b>Kurse › Trainer-Team</b> eingetragen werden. Danach auf „Erneut prüfen“ tippen.</p><button class="btn" id="recheck">Erneut prüfen</button><button class="btn ghost" id="logout">Abmelden</button></div>'}
+});
+{const _r=V.reg;V.reg=()=>'<p class="small" style="margin:0 2px 10px"><button class="linkbtn" data-auth="login">Ich habe schon ein Konto</button></p>'+_r();}
+{const _t=V.team;V.team=()=>_t()+logoutHTML();}
+{const _w=V.wait;V.wait=()=>_w()+logoutHTML();}
+{const _k=V.kurse;V.kurse=()=>_k()+'<div class="sec">Trainer-Team</div><div class="card"><p class="small" style="margin-top:0">Diese E-Mail-Adressen haben Zugang zum Trainer-Bereich. Neue Trainer legen sich danach selbst ein Konto über „Konto für das Trainer-Team anlegen“ an.</p>'+trList().map(m=>'<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line,#ddd)"><span style="overflow-wrap:anywhere">'+esc(m)+'</span>'+(m===EMAIL?'<span class="small">du</span>':'<button class="linkbtn" data-trrm="'+esc(m)+'">Entfernen</button>')+'</div>').join('')+'<form id="f-tr" style="margin-top:10px"><label for="tr-mail">E-Mail-Adresse hinzufügen</label><input id="tr-mail" type="email" required><button class="btn ghost">Hinzufügen</button></form></div>'+logoutHTML();}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.auth){tab=b.dataset.auth;render();return}
+  if(b.id==='logout'){FB.signOut(auth);tab='login';return}
+  if(b.id==='recheck'){onUser(auth.currentUser);return}
+  if(b.id==='l-forgot'){const m=$('l-mail').value.trim();if(!m){$('l-mail').focus();return toast('Bitte zuerst die E-Mail-Adresse eingeben.')}FB.sendPasswordResetEmail(auth,m).then(()=>toast('E-Mail zum Zurücksetzen ist unterwegs.')).catch(er=>toast(authErr(er)));return}
+  if(b.dataset.trrm){const m=b.dataset.trrm;if(!b.dataset.armed){b.dataset.armed='1';b.textContent='Wirklich entfernen?';return}FB.setDoc(FB.doc(db,'config/trainers'),{emails:trList().filter(x=>x!==m)}).then(()=>{render();toast(m+' entfernt.')}).catch(dbErr);return}
+});
+document.addEventListener('submit',e=>{
+  const f=e.target;
+  if(f.id==='f-login'){e.preventDefault();const bt=f.querySelector('button.btn');bt.disabled=true;FB.signInWithEmailAndPassword(auth,$('l-mail').value.trim(),$('l-pw').value).catch(er=>{bt.disabled=false;toast(authErr(er))});return}
+  if(f.id==='f-trreg'){e.preventDefault();const m=$('tr-m').value.trim(),pw=$('tr-pw').value;if(!m)return toast('Bitte die E-Mail-Adresse eingeben.');if(pw.length<8)return toast('Das Passwort braucht mindestens 8 Zeichen.');if(pw!==$('tr-pw2').value)return toast('Die Passwörter stimmen nicht überein.');wantTrainer=true;const bt=f.querySelector('button.btn');bt.disabled=true;FB.createUserWithEmailAndPassword(auth,m,pw).catch(er=>{wantTrainer=false;bt.disabled=false;toast(authErr(er))});return}
+  if(f.id==='f-tr'){e.preventDefault();const m=$('tr-mail').value.trim().toLowerCase();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(m))return toast('Bitte eine gültige E-Mail-Adresse eingeben.');const l=trList();if(l.includes(m))return toast('Diese Adresse ist schon eingetragen.');FB.setDoc(FB.doc(db,'config/trainers'),{emails:[...l,m]}).then(()=>{render();toast(m+' hat jetzt Zugang zum Trainer-Bereich.')}).catch(dbErr);return}
+});
+
+const tick=()=>{const d=new Date();$('clock').textContent=d.getHours()+':'+pad(d.getMinutes())};tick();setInterval(tick,30000);
+render();boot();
+}
+</script>
+</body>
+</html>
