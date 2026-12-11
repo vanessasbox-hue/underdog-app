@@ -158,6 +158,7 @@ const GSHORT={wr:'Welpen/Rüpel',erz:'Erziehung',ro:'Rally O.'};
 const cardName=c=>c===3?'3er-Karte':'10er-Karte';
 const groupsOf=allowed=>[...new Set(allowed.map(k=>TYPES[k].g))];
 const cardOf=(team,ty)=>team.cards[TYPES[ty].g];
+const fk=ty=>TYPES[ty].g==='ro'?'ro':ty,fkName=k=>k==='ro'?'Rally Obedience':TYPES[k].n;
 const logOf=(t,g)=>(t.cardLog||[]).filter(l=>l.g===g&&l.st==='aktiv').pop();
 const unpaid=(t,g)=>{const l=logOf(t,g);return!!(t.cards[g]&&l&&!l.paid)};
 const in6m=()=>{const d=today0();d.setMonth(d.getMonth()+6);return ymd(d)};
@@ -404,11 +405,11 @@ const V={
     +'<div class="card" style="text-align:center"><b>Gefällt euch das Training?</b><br><span class="small">Wir freuen uns über eure Bewertung.</span>'+reviewBtn()+'</div>';
   },
   termine(){
-    const keys=['alle',...me().allowed];if(!keys.includes(filter))filter='alle';
-    const list=upcoming().filter(x=>ok(x.type)&&(filter==='alle'||x.type===filter));
+    const keys=['alle',...new Set(me().allowed.map(fk))];if(!keys.includes(filter))filter='alle';
+    const list=upcoming().filter(x=>ok(x.type)&&(filter==='alle'||fk(x.type)===filter));
     const locked=Object.keys(TYPES).length-me().allowed.length;
     const pv=privUp(ME);
-    return impfWarn()+(pv.length?'<div class="sec" style="margin-top:0">Eure Einzeltermine</div>'+pv.map(v=>privRow(v,false)).join('')+'<div class="sec">Kurse</div>':'')+(locked?'<p class="small" style="margin:0 2px 10px">Ihr seht die Kurse, für die euch das Trainer-Team freigegeben hat. '+locked+' weitere Kursarten sind für euch noch nicht dran.</p>':'')+'<div class="chips">'+keys.map(k=>'<button data-filter="'+k+'" aria-pressed="'+(filter===k)+'">'+(k==='alle'?'Alle':esc(TYPES[k].n))+'</button>').join('')+'</div>'+grouped(list);
+    return impfWarn()+(pv.length?'<div class="sec" style="margin-top:0">Eure Einzeltermine</div>'+pv.map(v=>privRow(v,false)).join('')+'<div class="sec">Kurse</div>':'')+(locked?'<p class="small" style="margin:0 2px 10px">Ihr seht die Kurse, für die euch das Trainer-Team freigegeben hat. '+locked+' weitere Kursarten sind für euch noch nicht dran.</p>':'')+'<div class="chips">'+keys.map(k=>'<button data-filter="'+k+'" aria-pressed="'+(filter===k)+'">'+(k==='alle'?'Alle':esc(fkName(k)))+'</button>').join('')+'</div>'+grouped(list);
   },
   infos(){
     const WD=['Sonntag','Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag'];let lastW=-1;
@@ -443,10 +444,10 @@ const V={
     return'<div class="card hero"><h3>Danke, '+esc(p.vor)+' und '+esc(p.hund)+'!</h3><div>Eure Anmeldung ist eingegangen. Sobald das Trainer-Team sie freigegeben hat, seht ihr hier Kurse, Termine und alle Infos.</div></div><div class="card"><b>Eure Angaben</b>'+profileDL(p)+'</div>';
   },
   heute(){
-    const keys=['alle',...Object.keys(TYPES)];
-    const list=upcoming().filter(x=>tfilter==='alle'||x.type===tfilter);
+    const keys=['alle',...new Set(Object.keys(TYPES).map(fk))];
+    const list=upcoming().filter(x=>tfilter==='alle'||fk(x.type)===tfilter);
     const pv=privUp();
-    return(pv.length?'<div class="sec" style="margin-top:0">Einzeltermine und Erstanamnesen</div>'+pv.map(v=>privRow(v,true)).join('')+'<div class="sec">Kurse</div>':'')+'<p class="small" style="margin:0 2px 10px">Alle '+upcoming().length+' kommenden Termine. Antippen, um Datum, Uhrzeit, Ort und Teilnehmerzahl zu ändern oder Anwesenheit einzutragen.</p><div class="chips">'+keys.map(k=>'<button data-tfilter="'+k+'" aria-pressed="'+(tfilter===k)+'">'+(k==='alle'?'Alle':esc(TYPES[k].n))+'</button>').join('')+'</div>'+grouped(list);
+    return(pv.length?'<div class="sec" style="margin-top:0">Einzeltermine und Erstanamnesen</div>'+pv.map(v=>privRow(v,true)).join('')+'<div class="sec">Kurse</div>':'')+'<p class="small" style="margin:0 2px 10px">Alle '+upcoming().length+' kommenden Termine. Antippen, um Datum, Uhrzeit, Ort und Teilnehmerzahl zu ändern oder Anwesenheit einzutragen.</p><div class="chips">'+keys.map(k=>'<button data-tfilter="'+k+'" aria-pressed="'+(tfilter===k)+'">'+(k==='alle'?'Alle':esc(fkName(k)))+'</button>').join('')+'</div>'+grouped(list);
   },
   teams(){
     return'<input id="t-q" type="search" placeholder="Name oder Kundennummer suchen" value="'+esc(q)+'" aria-label="Team suchen"><p class="small" style="margin:8px 2px">Antippen, um Kurse freizugeben oder eine Karte zu verkaufen.</p><div id="tlist">'+teamRows()+'</div>';
