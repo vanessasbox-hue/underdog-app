@@ -180,7 +180,7 @@ const parse=(day,time)=>{const[y,m,d]=day.split('-').map(Number);const[h,mi]=tim
 const fmtDay=day=>parse(day,'00:00').toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'});
 const fmtShort=day=>parse(day,'00:00').toLocaleDateString('de-DE',{weekday:'short',day:'numeric',month:'short'});
 
-let S={teams:{},sessions:[],hist:{},privs:[],news:[],rules:{},notes:{},genUntil:''};
+let S={teams:{},sessions:[],hist:{},privs:[],news:[],rules:{},notes:{},genUntil:'',vac:[]};
 const EMPTY={status:'',cards:{},allowed:[],profile:null,cardLog:[]};
 const me=()=>S.teams[ME]||EMPTY;
 const ok=ty=>me().allowed.includes(ty);
@@ -194,7 +194,7 @@ function toDocs(){
   for(const x of S.sessions)m.set('sessions/'+x.id,{o:x});
   for(const v of S.privs){v.teamUid=uidOf[v.team]||v.teamUid||'';m.set('privs/'+v.id,{teamUid:v.teamUid,o:v})}
   for(const it of S.news){if(!it.id)it.id='n'+Date.now()+Math.random().toString(36).slice(2,7);m.set('news/'+it.id,{o:it})}
-  if(role==='trainer')m.set('config/main',{o:{rules:S.rules||{},genUntil:S.genUntil||''}});
+  if(role==='trainer')m.set('config/main',{o:{rules:S.rules||{},genUntil:S.genUntil||'',vac:S.vac||[]}});
   return m;
 }
 function rebuild(){
@@ -205,7 +205,7 @@ function rebuild(){
     else if(p==='config/trainers')TRAINERS=d.emails||[];}
   ses.sort((a,b)=>(a.day+a.time).localeCompare(b.day+b.time));
   nw.sort((a,b)=>(b.ts||0)-(a.ts||0)||String(b.d).localeCompare(String(a.d)));
-  S={teams:T,sessions:ses,hist:H,privs:pv,news:nw,rules:cfg.rules||{},genUntil:cfg.genUntil||'',notes:N};
+  S={teams:T,sessions:ses,hist:H,privs:pv,news:nw,rules:cfg.rules||{},genUntil:cfg.genUntil||'',vac:cfg.vac||[],notes:N};
   LAST.clear();for(const[p,d]of toDocs())if(R.has(p))LAST.set(p,JSON.stringify(d));
 }
 const dbErr=e=>{console.error(e);toast(e&&e.code==='permission-denied'?'Keine Berechtigung für diese Änderung.':'Speichern hat nicht geklappt. Bitte Internetverbindung prüfen.')};
@@ -230,13 +230,12 @@ function listenD(key,path){need++;unsubs.push(FB.onSnapshot(FB.doc(db,path),s=>{
 function ensureSessions(){
   const to=today0();to.setDate(to.getDate()+42);
   let d=S.genUntil?parse(S.genUntil,'00:00'):today0();if(S.genUntil)d.setDate(d.getDate()+1);if(d<today0())d=today0();
-  if(d>to)return;const have=new Set(S.sessions.map(x=>x.id));
-  for(;d<=to;d.setDate(d.getDate()+1))for(const[w,t,ty]of PLAN){if(d.getDay()!==w)continue;const id=ymd(d)+'-'+ty+'-'+t.replace(':','');if(have.has(id))continue;S.sessions.push({id,day:ymd(d),time:t,type:ty,ort:'',cap:TYPES[ty].cap,min:TYPES[ty].min,people:[],wait:[],present:[]})}
+  if(d>to)return;genRange(d,to);
   S.genUntil=ymd(to);save();
 }
 const authErr=e=>({'auth/invalid-credential':'E-Mail oder Passwort stimmt nicht.','auth/wrong-password':'E-Mail oder Passwort stimmt nicht.','auth/user-not-found':'E-Mail oder Passwort stimmt nicht.','auth/invalid-login-credentials':'E-Mail oder Passwort stimmt nicht.','auth/email-already-in-use':'Für diese E-Mail-Adresse gibt es schon ein Konto. Bitte meldet euch an.','auth/weak-password':'Das Passwort ist zu schwach (mindestens 8 Zeichen).','auth/invalid-email':'Bitte eine gültige E-Mail-Adresse eingeben.','auth/too-many-requests':'Zu viele Versuche. Bitte kurz warten.','auth/network-request-failed':'Keine Internetverbindung.','auth/missing-password':'Bitte das Passwort eingeben.'}[e&&e.code]||'Das hat nicht geklappt ('+(e&&e.code||e)+').');
 async function onUser(u){
-  unsubs.forEach(f=>f());unsubs=[];R.clear();got.clear();need=0;started=false;deferred=false;S={teams:{},sessions:[],hist:{},privs:[],news:[],rules:{},notes:{},genUntil:''};ME='';close();
+  unsubs.forEach(f=>f());unsubs=[];R.clear();got.clear();need=0;started=false;deferred=false;S={teams:{},sessions:[],hist:{},privs:[],news:[],rules:{},notes:{},genUntil:'',vac:[]};ME='';close();
   if(!u){role='';UID='';EMAIL='';if(!['reg','trreg'].includes(tab))tab='login';render();return}
   UID=u.uid;EMAIL=(u.email||'').toLowerCase();role='load';tab='load';render();
   try{
@@ -675,6 +674,38 @@ document.addEventListener('submit',e=>{
     if(!save()){S.news.shift();return toast('Das Bild ist zu groß. Bitte ein kleineres wählen.')}
     newsImg='';toast('Gepostet. Alle Teams sehen es auf der Startseite.');render();
   }
+});
+const inVac=day=>(S.vac||[]).some(v=>day>=v.von&&day<=v.bis);
+function genRange(from,to){
+  const have=new Set(S.sessions.map(x=>x.id));let n=0;
+  for(const d=new Date(from);d<=to;d.setDate(d.getDate()+1)){const day=ymd(d);if(inVac(day))continue;
+    for(const[w,t,ty]of PLAN){if(d.getDay()!==w)continue;const id=day+'-'+ty+'-'+t.replace(':','');if(have.has(id))continue;S.sessions.push({id,day,time:t,type:ty,ort:'',cap:TYPES[ty].cap,min:TYPES[ty].min,people:[],wait:[],present:[]});n++}}
+  return n;
+}
+const vacTxt=v=>(v.bis!==v.von?fmtD(v.von)+' bis '+fmtD(v.bis):fmtD(v.von))+(v.txt?' · '+v.txt:'');
+const vacUp=()=>(S.vac||[]).filter(v=>v.bis>=ymd(new Date())).sort((a,b)=>a.von.localeCompare(b.von));
+{const _k=V.kurse;V.kurse=()=>_k()+'<div class="sec">Urlaub und trainingsfreie Zeiten</div><div class="card">'+(vacUp().length?vacUp().map(v=>'<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)"><span>'+esc(vacTxt(v))+'</span><button class="linkbtn" data-vacrm="'+esc(v.id)+'">Löschen</button></div>').join(''):'<p class="small" style="margin-top:0">Keine eingetragen.</p>')
+  +'<form id="f-vac" style="margin-top:10px"><div class="two"><div><label for="u-von">Von</label><input id="u-von" type="date" required></div><div><label for="u-bis">Bis</label><input id="u-bis" type="date" required></div></div><label for="u-txt">Bezeichnung (optional)</label><input id="u-txt" placeholder="z. B. Weihnachtsferien"><button class="btn">Trainingsfreie Zeit eintragen</button><p class="small" style="margin-bottom:0">Alle Kurstermine in diesem Zeitraum werden abgesagt. Gebuchte Teams bekommen ein Popup und ihre Einheiten zurück auf die Karte. Einzeltermine bleiben bestehen.</p></form></div>';}
+{const _t=V.termine;V.termine=()=>(vacUp().length?'<div class="card"><b>Trainingsfreie Zeiten</b><br>'+vacUp().map(v=>'<span class="small">'+esc(vacTxt(v))+'</span>').join('<br>')+'</div>':'')+_t();}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b||!b.dataset.vacrm)return;
+  if(!b.dataset.armed){b.dataset.armed='1';b.textContent='Wirklich löschen?';return}
+  const v=(S.vac||[]).find(x=>x.id===b.dataset.vacrm);if(!v)return;S.vac=S.vac.filter(x=>x!==v);
+  const t0=new Date();t0.setHours(0,0,0,0);const from=parse(v.von,'00:00')<t0?t0:parse(v.von,'00:00');
+  const hz=S.genUntil?parse(S.genUntil,'00:00'):new Date(t0.getTime()+41*864e5);const to=parse(v.bis,'00:00')<hz?parse(v.bis,'00:00'):hz;
+  const n=from<=to?genRange(from,to):0;save();render();toast('Trainingsfreie Zeit gelöscht.'+(n?' '+n+(n===1?' Kurstermin wurde':' Kurstermine wurden')+' wieder angelegt.':''));
+});
+document.addEventListener('submit',e=>{
+  if(e.target.id!=='f-vac')return;e.preventDefault();
+  const von=$('u-von').value,bis=$('u-bis').value,txt=$('u-txt').value.trim();
+  if(!von||!bis)return toast('Bitte Von und Bis angeben.');if(bis<von)return toast('„Bis“ darf nicht vor „Von“ liegen.');
+  const now=new Date(),hit=S.sessions.filter(x=>x.day>=von&&x.day<=bis&&parse(x.day,x.time)>now),per={};
+  for(const x of hit){for(const p of x.people){(per[p]=per[p]||[]).push([TYPES[x.type].n,fmtDay(x.day)+', '+x.time+' Uhr']);if((x.single||[]).includes(p))continue;const c=S.teams[p]&&cardOf(S.teams[p],x.type);if(c)c.left++}}
+  for(const[p,lines]of Object.entries(per))notify([p],{t:'Training fällt aus',b:(txt?txt+': ':'')+'Vom '+fmtD(von)+' bis '+fmtD(bis)+' findet kein Training statt. '+(lines.length===1?'Dieser gebuchte Termin fällt aus:':'Diese gebuchten Termine fallen aus:'),lines,txt:'Gebuchte Einheiten wurden euren Karten gutgeschrieben.'});
+  S.sessions=S.sessions.filter(x=>!hit.includes(x));
+  S.vac=[...(S.vac||[]),{id:'u'+Date.now(),von,bis,txt}];
+  S.news.unshift({t:'Trainingsfreie Zeit'+(txt?': '+txt:''),b:(von===bis?'Am '+fmtD(von)+' findet':'Vom '+fmtD(von)+' bis '+fmtD(bis)+' findet')+' kein Kurstraining statt.',d:ymd(new Date()),by:'Trainer-Team',ts:Date.now()});
+  save();render();toast(hit.length?hit.length+(hit.length===1?' Kurstermin abgesagt':' Kurstermine abgesagt')+', Teams informiert.':'Trainingsfreie Zeit eingetragen.');
 });
 {const _vs=V;}
 Object.assign(V,{
