@@ -106,6 +106,8 @@ ul.check li::before{content:"";position:absolute;left:4px;top:12px;width:10px;he
 @media(prefers-reduced-motion:reduce){.toast{transition:none}}
 .stage{grid-template-columns:minmax(0,400px);justify-content:center}
 .linkbtn{background:none;border:0;padding:0;font:inherit;text-decoration:underline;cursor:pointer;color:inherit}
+input[type=date],input[type=time],input[type=number]{-webkit-appearance:none;appearance:none;min-width:0;max-width:100%;display:block}input::-webkit-date-and-time-value{text-align:left;min-height:1.3em}input::-webkit-datetime-edit{padding:0}.two>div{min-width:0}.two input,.two select{padding:8px 10px;min-height:40px}
+@media(max-width:600px){html,body{height:100%;overflow:hidden}.stage{display:block;padding:0}.phone{height:100vh;height:100dvh;min-height:0}.screen{height:100%;min-height:0}.tabs{position:static;padding-bottom:max(10px,env(safe-area-inset-bottom))}}
 </style>
 </head>
 <body>
@@ -179,7 +181,7 @@ const parse=(day,time)=>{const[y,m,d]=day.split('-').map(Number);const[h,mi]=tim
 const fmtDay=day=>parse(day,'00:00').toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'});
 const fmtShort=day=>parse(day,'00:00').toLocaleDateString('de-DE',{weekday:'short',day:'numeric',month:'short'});
 
-let S={teams:{},sessions:[],hist:{},privs:[],news:[],rules:{},notes:{},genUntil:''};
+let S={teams:{},sessions:[],hist:{},privs:[],news:[],rules:{},notes:{},genUntil:'',vac:[]};
 const EMPTY={status:'',cards:{},allowed:[],profile:null,cardLog:[]};
 const me=()=>S.teams[ME]||EMPTY;
 const ok=ty=>ty==='sonst'||me().allowed.includes(ty);
@@ -193,7 +195,7 @@ function toDocs(){
   for(const x of S.sessions)m.set('sessions/'+x.id,{o:x});
   for(const v of S.privs){v.teamUid=uidOf[v.team]||v.teamUid||'';m.set('privs/'+v.id,{teamUid:v.teamUid,o:v})}
   for(const it of S.news){if(!it.id)it.id='n'+Date.now()+Math.random().toString(36).slice(2,7);m.set('news/'+it.id,{o:it})}
-  if(role==='trainer')m.set('config/main',{o:{rules:S.rules||{},genUntil:S.genUntil||''}});
+  if(role==='trainer')m.set('config/main',{o:{rules:S.rules||{},genUntil:S.genUntil||'',vac:S.vac||[]}});
   return m;
 }
 function rebuild(){
@@ -204,7 +206,7 @@ function rebuild(){
     else if(p==='config/trainers')TRAINERS=d.emails||[];}
   ses.sort((a,b)=>(a.day+a.time).localeCompare(b.day+b.time));
   nw.sort((a,b)=>(b.ts||0)-(a.ts||0)||String(b.d).localeCompare(String(a.d)));
-  S={teams:T,sessions:ses,hist:H,privs:pv,news:nw,rules:cfg.rules||{},genUntil:cfg.genUntil||'',notes:N};
+  S={teams:T,sessions:ses,hist:H,privs:pv,news:nw,rules:cfg.rules||{},genUntil:cfg.genUntil||'',vac:cfg.vac||[],notes:N};
   LAST.clear();for(const[p,d]of toDocs())if(R.has(p))LAST.set(p,JSON.stringify(d));
 }
 const dbErr=e=>{console.error(e);toast(e&&e.code==='permission-denied'?'Keine Berechtigung für diese Änderung.':'Speichern hat nicht geklappt. Bitte Internetverbindung prüfen.')};
@@ -229,13 +231,12 @@ function listenD(key,path){need++;unsubs.push(FB.onSnapshot(FB.doc(db,path),s=>{
 function ensureSessions(){
   const to=today0();to.setDate(to.getDate()+42);
   let d=S.genUntil?parse(S.genUntil,'00:00'):today0();if(S.genUntil)d.setDate(d.getDate()+1);if(d<today0())d=today0();
-  if(d>to)return;const have=new Set(S.sessions.map(x=>x.id));
-  for(;d<=to;d.setDate(d.getDate()+1))for(const[w,t,ty]of PLAN){if(d.getDay()!==w)continue;const id=ymd(d)+'-'+ty+'-'+t.replace(':','');if(have.has(id))continue;S.sessions.push({id,day:ymd(d),time:t,type:ty,ort:'',cap:TYPES[ty].cap,min:TYPES[ty].min,people:[],wait:[],present:[]})}
+  if(d>to)return;genRange(d,to);
   S.genUntil=ymd(to);save();
 }
 const authErr=e=>({'auth/invalid-credential':'E-Mail oder Passwort stimmt nicht.','auth/wrong-password':'E-Mail oder Passwort stimmt nicht.','auth/user-not-found':'E-Mail oder Passwort stimmt nicht.','auth/invalid-login-credentials':'E-Mail oder Passwort stimmt nicht.','auth/email-already-in-use':'Für diese E-Mail-Adresse gibt es schon ein Konto. Bitte meldet euch an.','auth/weak-password':'Das Passwort ist zu schwach (mindestens 8 Zeichen).','auth/invalid-email':'Bitte eine gültige E-Mail-Adresse eingeben.','auth/too-many-requests':'Zu viele Versuche. Bitte kurz warten.','auth/network-request-failed':'Keine Internetverbindung.','auth/missing-password':'Bitte das Passwort eingeben.'}[e&&e.code]||'Das hat nicht geklappt ('+(e&&e.code||e)+').');
 async function onUser(u){
-  unsubs.forEach(f=>f());unsubs=[];R.clear();got.clear();need=0;started=false;deferred=false;S={teams:{},sessions:[],hist:{},privs:[],news:[],rules:{},notes:{},genUntil:''};ME='';close();
+  unsubs.forEach(f=>f());unsubs=[];R.clear();got.clear();need=0;started=false;deferred=false;S={teams:{},sessions:[],hist:{},privs:[],news:[],rules:{},notes:{},genUntil:'',vac:[]};ME='';close();
   if(!u){role='';UID='';EMAIL='';if(!['reg','trreg'].includes(tab))tab='login';render();return}
   UID=u.uid;EMAIL=(u.email||'').toLowerCase();role='load';tab='load';render();
   try{
