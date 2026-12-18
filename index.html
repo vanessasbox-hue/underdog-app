@@ -106,8 +106,6 @@ ul.check li::before{content:"";position:absolute;left:4px;top:12px;width:10px;he
 @media(prefers-reduced-motion:reduce){.toast{transition:none}}
 .stage{grid-template-columns:minmax(0,400px);justify-content:center}
 .linkbtn{background:none;border:0;padding:0;font:inherit;text-decoration:underline;cursor:pointer;color:inherit}
-input[type=date],input[type=time],input[type=number]{-webkit-appearance:none;appearance:none;min-width:0;max-width:100%;display:block}input::-webkit-date-and-time-value{text-align:left;min-height:1.3em}input::-webkit-datetime-edit{padding:0}.two>div{min-width:0}.two input,.two select{padding:8px 10px;min-height:40px}
-@media(max-width:600px){html,body{height:100%;overflow:hidden}.stage{display:block;padding:0}.phone{height:100vh;height:100dvh;min-height:0}.screen{height:100%;min-height:0}.tabs{position:static;padding-bottom:max(10px,env(safe-area-inset-bottom))}}
 </style>
 </head>
 <body>
@@ -144,11 +142,11 @@ const TYPES={
 const PLAN=[[2,'18:30','roA'],[2,'19:30','roT'],[4,'18:00','erziehung'],[6,'10:00','welpen'],[6,'10:00','roTu'],[6,'11:15','ruepel'],[6,'11:30','ro1'],[6,'13:00','ro2']];
 const RULES={roA:[0,'15:30'],roT:[0,'16:30'],erziehung:[0,'15:00'],welpen:[1,'19:00'],roTu:[1,'19:00'],ruepel:[1,'19:00'],ro1:[1,'19:00'],ro2:[1,'19:00']};
 const rule=ty=>(S&&S.rules&&S.rules[ty])||RULES[ty];
-const stopOf=x=>{if(x.stop)return parse(x.stop.slice(0,10),x.stop.slice(11));const[d,t]=rule(x.type);const b=parse(x.day,t);b.setDate(b.getDate()-d);return b};
+const stopOf=x=>{if(x.stop)return parse(x.stop.slice(0,10),x.stop.slice(11));if(isS(x))return parse(x.day,x.time);const[d,t]=rule(x.type);const b=parse(x.day,t);b.setDate(b.getDate()-d);return b};
 const stopTxt=x=>{const d=stopOf(x);return d.toLocaleDateString('de-DE',{weekday:'short',day:'numeric',month:'short'})+', '+d.getHours()+':'+pad(d.getMinutes())+' Uhr'};
 const closed=x=>new Date()>stopOf(x);
 const ruleTxt=ty=>{const[d,t]=rule(ty);return(d===0?'am Kurstag':d===1?'am Vortag':d+' Tage vorher')+' bis '+t+' Uhr'};
-const endT=x=>{if(x.end)return x.end;const d=parse(x.day,x.time);d.setMinutes(d.getMinutes()+TYPES[x.type].len);return d.getHours()+':'+pad(d.getMinutes())};
+const endT=x=>{if(x.end)return x.end;const d=parse(x.day,x.time);d.setMinutes(d.getMinutes()+((TYPES[x.type]||{}).len||60));return d.getHours()+':'+pad(d.getMinutes())};
 const ortTxt=x=>x.ort?esc(x.ort):'Ort wird noch eingetragen';
 const HUMANS=['Jana','Tom','Sara','Ben','Ayşe','Nils','Eva','Kai','Lisa','Paula','Mo','Ines','Finn','Clara','Jonas','Marie','Timo','Leonie','Can','Hanna','Felix','Nora','Luca','Emily','Daniel','Svenja','Erik','Mila','Ole','Greta','Yusuf'];
 const DOGS=['Ole','Frieda','Milo','Luna','Kira','Paul','Socke','Emma','Juno','Rocky','Pepper','Balu','Nala','Sam','Bella','Charly','Lotte','Finn','Ronja','Oskar','Maja','Toni','Elli','Bobby','Kalle','Amy','Hugo','Lilly','Max','Pina','Fritz'];
@@ -157,8 +155,9 @@ const GROUPS={wr:'Welpen- und Rüpelkurs',erz:'Erziehungskurs',ro:'Rally Obedien
 const GSHORT={wr:'Welpen/Rüpel',erz:'Erziehung',ro:'Rally O.'};
 const cardName=c=>c===3?'3er-Karte':'10er-Karte';
 const groupsOf=allowed=>[...new Set(allowed.map(k=>TYPES[k].g))];
-const cardOf=(team,ty)=>team.cards[TYPES[ty].g];
-const fk=ty=>TYPES[ty].g==='ro'?'ro':ty,fkName=k=>k==='ro'?'Rally Obedience':TYPES[k].n;
+const cardOf=(team,ty)=>TYPES[ty]?team.cards[TYPES[ty].g]:null;
+const SONST='sonst',isS=x=>x.type===SONST,tN=x=>isS(x)?(x.name||'Sonstiger Kurs'):TYPES[x.type].n;
+const fk=ty=>ty===SONST?SONST:TYPES[ty].g==='ro'?'ro':ty,fkName=k=>k===SONST?'Sonstige Kurse':k==='ro'?'Rally Obedience':TYPES[k].n;
 const logOf=(t,g)=>(t.cardLog||[]).filter(l=>l.g===g&&l.st==='aktiv').pop();
 const unpaid=(t,g)=>{const l=logOf(t,g);return!!(t.cards[g]&&l&&!l.paid)};
 const in6m=()=>{const d=today0();d.setMonth(d.getMonth()+6);return ymd(d)};
@@ -180,10 +179,10 @@ const parse=(day,time)=>{const[y,m,d]=day.split('-').map(Number);const[h,mi]=tim
 const fmtDay=day=>parse(day,'00:00').toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'});
 const fmtShort=day=>parse(day,'00:00').toLocaleDateString('de-DE',{weekday:'short',day:'numeric',month:'short'});
 
-let S={teams:{},sessions:[],hist:{},privs:[],news:[],rules:{},notes:{},genUntil:'',vac:[]};
+let S={teams:{},sessions:[],hist:{},privs:[],news:[],rules:{},notes:{},genUntil:''};
 const EMPTY={status:'',cards:{},allowed:[],profile:null,cardLog:[]};
 const me=()=>S.teams[ME]||EMPTY;
-const ok=ty=>me().allowed.includes(ty);
+const ok=ty=>ty==='sonst'||me().allowed.includes(ty);
 let newsImg='';
 const CFG=window.UD_CONFIG||null;
 let fbApp=null,auth=null,db=null,UID='',EMAIL='',TRAINERS=[],unsubs=[],started=false,deferred=false,pendingReg=null,wantTrainer=false,need=0;
@@ -194,7 +193,7 @@ function toDocs(){
   for(const x of S.sessions)m.set('sessions/'+x.id,{o:x});
   for(const v of S.privs){v.teamUid=uidOf[v.team]||v.teamUid||'';m.set('privs/'+v.id,{teamUid:v.teamUid,o:v})}
   for(const it of S.news){if(!it.id)it.id='n'+Date.now()+Math.random().toString(36).slice(2,7);m.set('news/'+it.id,{o:it})}
-  if(role==='trainer')m.set('config/main',{o:{rules:S.rules||{},genUntil:S.genUntil||'',vac:S.vac||[]}});
+  if(role==='trainer')m.set('config/main',{o:{rules:S.rules||{},genUntil:S.genUntil||''}});
   return m;
 }
 function rebuild(){
@@ -205,7 +204,7 @@ function rebuild(){
     else if(p==='config/trainers')TRAINERS=d.emails||[];}
   ses.sort((a,b)=>(a.day+a.time).localeCompare(b.day+b.time));
   nw.sort((a,b)=>(b.ts||0)-(a.ts||0)||String(b.d).localeCompare(String(a.d)));
-  S={teams:T,sessions:ses,hist:H,privs:pv,news:nw,rules:cfg.rules||{},genUntil:cfg.genUntil||'',vac:cfg.vac||[],notes:N};
+  S={teams:T,sessions:ses,hist:H,privs:pv,news:nw,rules:cfg.rules||{},genUntil:cfg.genUntil||'',notes:N};
   LAST.clear();for(const[p,d]of toDocs())if(R.has(p))LAST.set(p,JSON.stringify(d));
 }
 const dbErr=e=>{console.error(e);toast(e&&e.code==='permission-denied'?'Keine Berechtigung für diese Änderung.':'Speichern hat nicht geklappt. Bitte Internetverbindung prüfen.')};
@@ -230,12 +229,13 @@ function listenD(key,path){need++;unsubs.push(FB.onSnapshot(FB.doc(db,path),s=>{
 function ensureSessions(){
   const to=today0();to.setDate(to.getDate()+42);
   let d=S.genUntil?parse(S.genUntil,'00:00'):today0();if(S.genUntil)d.setDate(d.getDate()+1);if(d<today0())d=today0();
-  if(d>to)return;genRange(d,to);
+  if(d>to)return;const have=new Set(S.sessions.map(x=>x.id));
+  for(;d<=to;d.setDate(d.getDate()+1))for(const[w,t,ty]of PLAN){if(d.getDay()!==w)continue;const id=ymd(d)+'-'+ty+'-'+t.replace(':','');if(have.has(id))continue;S.sessions.push({id,day:ymd(d),time:t,type:ty,ort:'',cap:TYPES[ty].cap,min:TYPES[ty].min,people:[],wait:[],present:[]})}
   S.genUntil=ymd(to);save();
 }
 const authErr=e=>({'auth/invalid-credential':'E-Mail oder Passwort stimmt nicht.','auth/wrong-password':'E-Mail oder Passwort stimmt nicht.','auth/user-not-found':'E-Mail oder Passwort stimmt nicht.','auth/invalid-login-credentials':'E-Mail oder Passwort stimmt nicht.','auth/email-already-in-use':'Für diese E-Mail-Adresse gibt es schon ein Konto. Bitte meldet euch an.','auth/weak-password':'Das Passwort ist zu schwach (mindestens 8 Zeichen).','auth/invalid-email':'Bitte eine gültige E-Mail-Adresse eingeben.','auth/too-many-requests':'Zu viele Versuche. Bitte kurz warten.','auth/network-request-failed':'Keine Internetverbindung.','auth/missing-password':'Bitte das Passwort eingeben.'}[e&&e.code]||'Das hat nicht geklappt ('+(e&&e.code||e)+').');
 async function onUser(u){
-  unsubs.forEach(f=>f());unsubs=[];R.clear();got.clear();need=0;started=false;deferred=false;S={teams:{},sessions:[],hist:{},privs:[],news:[],rules:{},notes:{},genUntil:'',vac:[]};ME='';close();
+  unsubs.forEach(f=>f());unsubs=[];R.clear();got.clear();need=0;started=false;deferred=false;S={teams:{},sessions:[],hist:{},privs:[],news:[],rules:{},notes:{},genUntil:''};ME='';close();
   if(!u){role='';UID='';EMAIL='';if(!['reg','trreg'].includes(tab))tab='login';render();return}
   UID=u.uid;EMAIL=(u.email||'').toLowerCase();role='load';tab='load';render();
   try{
@@ -294,7 +294,7 @@ function pill(x){
   return free>0?'<span class="pill">'+free+' frei</span>':'<span class="pill full">Voll</span>';
 }
 function row(x,showDay){
-  return'<button class="row" data-open="'+esc(x.id)+'"><span class="t">'+esc(x.time)+'</span><span><span class="n">'+esc(TYPES[x.type].n)+'</span><br><span class="m">'+(showDay?esc(fmtShort(x.day))+' · ':'')+esc(x.time)+'–'+endT(x)+' · '+ortTxt(x)+(x.merged?' · mit '+x.merged.map(esc).join(', '):'')+'</span></span>'+(role==='team'?pill(x):'<span class="pill'+(x.people.length<x.min?' lock':'')+'">'+x.people.length+'/'+x.cap+'</span>')+'</button>';
+  return'<button class="row" data-open="'+esc(x.id)+'"><span class="t">'+esc(x.time)+'</span><span><span class="n">'+esc(tN(x))+'</span><br><span class="m">'+(showDay?esc(fmtShort(x.day))+' · ':'')+esc(x.time)+'–'+endT(x)+' · '+ortTxt(x)+(x.merged?' · mit '+x.merged.map(esc).join(', '):'')+'</span></span>'+(role==='team'?pill(x):'<span class="pill'+(x.people.length<x.min?' lock':'')+'">'+x.people.length+'/'+x.cap+'</span>')+'</button>';
 }
 function grouped(list){
   let out='',last='';
@@ -322,7 +322,7 @@ function openTeam(n){
   }
   let h='<h3>'+esc(n)+'</h3><form id="f-kd" style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end"><div><label for="t-kd">Kundennummer</label><input id="t-kd" value="'+esc(t.kd||'')+'"></div><button class="btn ghost" style="margin:0;width:auto">Speichern</button></form>'+(t.profile?(blocked(t)?'<div class="warnbox">Tollwutimpfung abgelaufen, Buchungen gesperrt.</div>':'')+'<details class="card"><summary><b>Stammdaten und Impfungen</b></summary>'+profileDL(t.profile)+'<form id="f-timpf">'+vaccForm(t.profile,'t')+'<button class="btn ghost">Impfdaten speichern</button></form></details>':'')+'<div class="sec">Karten</div>'+Object.keys(GROUPS).map(g=>cardBox(t.cards[g],g)+(t.cards[g]&&logOf(t,g)?'<label class="att" style="margin:-4px 0 8px"><input type="checkbox" data-cpay="'+g+'"'+(logOf(t,g).paid?' checked':'')+'>Karte bezahlt'+(logOf(t,g).paid?' (am '+fmtD(logOf(t,g).paid)+')':'')+'</label>':'')+'<div class="two" style="margin:-4px 0 '+(t.cards[g]?'6':'12')+'px"><button class="btn ghost" style="margin:0" data-card="3" data-g="'+g+'">+ 3er-Karte</button><button class="btn ghost" style="margin:0" data-card="10" data-g="'+g+'">+ 10er-Karte</button></div>'+(t.cards[g]?'<button class="btn warn" style="margin:0 0 12px" data-ccard="'+g+'">Karte stornieren</button>':'')).join('')
    +histHTML(n)
-   +(()=>{const sg=S.sessions.filter(x=>(x.single||[]).includes(n));return'<div class="sec">Einzelbuchungen ohne Karte</div><div class="card">'+(sg.length?sg.map(x=>'<div class="att" style="justify-content:space-between"><span>'+esc(TYPES[x.type].n)+'</span><span class="small">'+esc(fmtShort(x.day))+', '+esc(x.time)+'</span></div>').join(''):'<span class="small">Keine. Einzelbuchungen tragt ihr beim jeweiligen Termin ein.</span>')+'</div>'})()+'<div class="sec">Darf buchen</div>'
+   +(()=>{const sg=S.sessions.filter(x=>(x.single||[]).includes(n));return'<div class="sec">Einzelbuchungen ohne Karte</div><div class="card">'+(sg.length?sg.map(x=>'<div class="att" style="justify-content:space-between"><span>'+esc(tN(x))+'</span><span class="small">'+esc(fmtShort(x.day))+', '+esc(x.time)+'</span></div>').join(''):'<span class="small">Keine. Einzelbuchungen tragt ihr beim jeweiligen Termin ein.</span>')+'</div>'})()+'<div class="sec">Darf buchen</div>'
    +Object.entries(TYPES).map(([k,T])=>'<label class="att"><input type="checkbox" data-allow="'+k+'"'+(t.allowed.includes(k)?' checked':'')+'>'+esc(T.n)+'</label>').join('')
    +'<button class="btn" data-act="close">Fertig</button>';
   $('panel').innerHTML=h;$('panel').dataset.team=n;$('panel').dataset.id='';$('sheet').classList.add('on');
@@ -351,15 +351,15 @@ function histHTML(n){
   const t=S.teams[n];if(!t||t.status==='pending')return'';
   const pvAll=S.privs.filter(v=>v.team===n).sort((a,b)=>b.day.localeCompare(a.day));
   const pvDone=pvAll.filter(v=>v.st==='bestätigt'&&parse(v.day,v.time)<=new Date());
-  const done=[...pvDone.map(v=>({day:v.day,type:'',mode:'priv',price:v.price,label:pvName(v)})),...(S.hist[n]||[]),...S.sessions.filter(x=>x.present.includes(n)).map(x=>({day:x.day,type:x.type,mode:(x.single||[]).includes(n)?'single':'card'}))].sort((a,b)=>b.day.localeCompare(a.day));
+  const done=[...pvDone.map(v=>({day:v.day,type:'',mode:'priv',price:v.price,label:pvName(v)})),...(S.hist[n]||[]),...S.sessions.filter(x=>x.present.includes(n)).map(x=>({day:x.day,type:x.type,name:tN(x),mode:(x.single||[]).includes(n)?'single':'card'}))].sort((a,b)=>b.day.localeCompare(a.day));
   const log=t.cardLog||[];
-  const cnt={};for(const h of done)if(h.type)cnt[h.type]=(cnt[h.type]||0)+1;
+  const hN=h=>h.name||(TYPES[h.type]||{}).n||'Kurs';const cnt={};for(const h of done)if(h.type)cnt[hN(h)]=(cnt[hN(h)]||0)+1;
   const singles=done.filter(h=>h.mode==='single').length,fin=log.filter(c=>c.st!=='aktiv'&&c.st!=='storniert').length;
   return'<div class="sec">Historie</div><div class="card"><div class="hs"><div><b>'+done.length+'</b><span>Trainings besucht</span></div><div><b>'+log.filter(c=>c.st!=='storniert').length+'</b><span>Karten gekauft, '+fin+' abgeschlossen</span></div><div><b>'+(singles+pvDone.length)+'</b><span>Einzelbuchungen und Einzeltermine</span></div></div>'
-   +(Object.keys(cnt).length?'<div class="day" style="margin-top:14px">Besuchte Kurse</div>'+Object.entries(cnt).sort((a,b)=>b[1]-a[1]).map(([k,v])=>'<div class="att" style="justify-content:space-between"><span>'+esc(TYPES[k].n)+'</span><b>'+v+'×</b></div>').join(''):'')
+   +(Object.keys(cnt).length?'<div class="day" style="margin-top:14px">Besuchte Kurse</div>'+Object.entries(cnt).sort((a,b)=>b[1]-a[1]).map(([k,v])=>'<div class="att" style="justify-content:space-between"><span>'+esc(k)+'</span><b>'+v+'×</b></div>').join(''):'')
    +(pvAll.length?'<div class="day" style="margin-top:14px">Einzeltermine und Erstanamnesen</div>'+pvAll.map(v=>'<div class="att" style="justify-content:space-between"><span>'+pvName(v)+': '+esc(fmtShort(v.day))+', '+esc(v.time)+' Uhr<br><span class="small">'+esc(v.ort||'')+' · '+eur(v.price)+'</span></span><span class="pill'+(v.st==='bestätigt'?(parse(v.day,v.time)<=new Date()?'':' mine'):v.st==='abgelehnt'?' lock':' wait')+'">'+(v.st==='bestätigt'?(parse(v.day,v.time)<=new Date()?'absolviert':'geplant'):esc(v.st))+'</span></div>').join(''):'')
    +(log.length?'<div class="day" style="margin-top:14px">Karten</div>'+[...log].sort((a,b)=>b.d.localeCompare(a.d)).map(c=>'<div class="att" style="justify-content:space-between"><span>'+cardName(c.size)+' · '+esc(GSHORT[c.g])+'<br><span class="small">gekauft '+fmtD(c.d)+'</span></span><span class="pill'+(c.st==='aktiv'?' mine':'')+'">'+esc(c.st)+'</span></div>').join(''):'')
-   +(done.length?'<details style="margin-top:12px"><summary><b>Alle Termine ('+done.length+')</b></summary>'+done.map(h=>'<div class="att" style="justify-content:space-between"><span>'+(h.mode==='priv'?h.label:esc(TYPES[h.type].n))+'<br><span class="small">'+esc(fmtShort(h.day))+'</span></span><span class="small">'+(h.mode==='single'?'Einzelbuchung':h.mode==='priv'?h.label+' · '+eur(h.price):'Karte')+'</span></div>').join('')+'</details>':'<p class="small" style="margin:10px 0 0">Noch keine besuchten Trainings.</p>')+'</div>';
+   +(done.length?'<details style="margin-top:12px"><summary><b>Alle Termine ('+done.length+')</b></summary>'+done.map(h=>'<div class="att" style="justify-content:space-between"><span>'+(h.mode==='priv'?h.label:esc(hN(h)))+'<br><span class="small">'+esc(fmtShort(h.day))+'</span></span><span class="small">'+(h.mode==='single'?'Einzelbuchung':h.mode==='priv'?h.label+' · '+eur(h.price):'Karte')+'</span></div>').join('')+'</details>':'<p class="small" style="margin:10px 0 0">Noch keine besuchten Trainings.</p>')+'</div>';
 }
 const PRICE={wr:{3:60,10:180},erz:{3:75,10:225},ro:{3:45,10:135}};
 const SPRICE={ruepel:20,erziehung:25,roA:15,roT:15,ro1:15,ro2:15,roTu:15};
@@ -372,7 +372,7 @@ function sales(){
     for(const h of (S.hist[n]||[]))if(h.mode==='single')out.push({d:h.day,team:n,kind:'single',type:h.type,price:sp(h.type)});
   }
   for(const v of S.privs)if(v.st!=='abgelehnt')out.push({d:v.day,team:v.team,kind:'priv',pk:v.kind||'einzel',price:v.price,st:v.st||'bestätigt',label:pvName(v)+(v.kind==='anamnese'?' · '+depTxt(v):'')});
-  for(const x of S.sessions)for(const p of (x.single||[]))out.push({d:x.day,team:p,kind:'single',type:x.type,price:sp(x.type)});
+  for(const x of S.sessions)for(const p of (x.single||[]))out.push({d:x.day,team:p,kind:'single',type:x.type,name:tN(x),price:isS(x)?(x.price??null):sp(x.type)});
   return out.sort((a,b)=>b.d.localeCompare(a.d)||a.team.localeCompare(b.team,'de'));
 }
 const pvName=v=>v.kind==='anamnese'?'Erstanamnese':'Einzeltermin';
@@ -391,20 +391,20 @@ function openPriv(id){
   h+='<button class="btn ghost" data-act="close">Schließen</button>';
   $('panel').innerHTML=h;$('panel').dataset.priv=id;$('panel').dataset.id='';$('panel').dataset.team='';$('sheet').classList.add('on');
 }
-function newsHTML(n){return'<div class="card news">'+(n.img&&/^data:image\//.test(n.img)?'<img class="nimg" src="'+esc(n.img)+'" alt="">':'')+'<h3>'+esc(n.t)+'</h3><p style="margin:0 0 6px">'+esc(n.b)+'</p><div class="m">'+esc(fmtShort(n.d))+' · '+esc(n.by)+'</div></div>'}
+function newsHTML(n){return'<div class="card news">'+(n.img&&/^data:image\//.test(n.img)?'<img class="nimg" src="'+esc(n.img)+'" alt="">':'')+'<h3>'+esc(n.t)+'</h3><p style="margin:0 0 6px;white-space:pre-line">'+esc(n.b)+'</p><div class="m">'+esc(fmtShort(n.d))+' · '+esc(n.by)+'</div></div>'}
 
 const V={
   start(){
     const m=mineList();const next=m[0];
     const pv=privUp(ME);
-    return impfWarn()+(pv.length?'<div class="sec">Eure Einzeltermine</div>'+pv.map(v=>privRow(v,false)).join(''):'')+'<div class="sec">Dein nächstes Training</div>'+(next?'<button class="card hero" style="width:100%;text-align:left" data-open="'+esc(next.id)+'"><div class="k">'+esc(fmtDay(next.day))+'</div><h3>'+esc(next.time)+' · '+esc(TYPES[next.type].n)+'</h3><div>bis '+endT(next)+' Uhr · '+ortTxt(next)+'</div></button>':'<div class="card">Noch nichts gebucht. Schau unter Termine.</div>')
+    return impfWarn()+(pv.length?'<div class="sec">Eure Einzeltermine</div>'+pv.map(v=>privRow(v,false)).join(''):'')+'<div class="sec">Dein nächstes Training</div>'+(next?'<button class="card hero" style="width:100%;text-align:left" data-open="'+esc(next.id)+'"><div class="k">'+esc(fmtDay(next.day))+'</div><h3>'+esc(next.time)+' · '+esc(tN(next))+'</h3><div>bis '+endT(next)+' Uhr · '+ortTxt(next)+'</div></button>':'<div class="card">Noch nichts gebucht. Schau unter Termine.</div>')
     +(m.length>1?'<div class="sec">Weitere Buchungen</div>'+m.slice(1).map(x=>row(x,true)).join(''):'')
     +'<div class="sec">Eure Karten</div>'+groupsOf(me().allowed).map(g=>cardBox(me().cards[g],g)+(unpaid(me(),g)?'<div class="warnbox" style="margin:-4px 0 12px">Die Zahlung für diese Karte ist noch offen.</div>':'')).join('')
     +'<div class="sec">Neuigkeiten</div>'+S.news.map(newsHTML).join('')
     +'<div class="card" style="text-align:center"><b>Gefällt euch das Training?</b><br><span class="small">Wir freuen uns über eure Bewertung.</span>'+reviewBtn()+'</div>';
   },
   termine(){
-    const keys=['alle',...new Set(me().allowed.map(fk))];if(!keys.includes(filter))filter='alle';
+    const keys=['alle',...new Set(me().allowed.map(fk)),...(upcoming().some(isS)?[SONST]:[])];if(!keys.includes(filter))filter='alle';
     const list=upcoming().filter(x=>ok(x.type)&&(filter==='alle'||fk(x.type)===filter));
     const locked=Object.keys(TYPES).length-me().allowed.length;
     const pv=privUp(ME);
@@ -443,7 +443,7 @@ const V={
     return'<div class="card hero"><h3>Danke, '+esc(p.vor)+' und '+esc(p.hund)+'!</h3><div>Eure Anmeldung ist eingegangen. Sobald das Trainer-Team sie freigegeben hat, seht ihr hier Kurse, Termine und alle Infos.</div></div><div class="card"><b>Eure Angaben</b>'+profileDL(p)+'</div>';
   },
   heute(){
-    const keys=['alle',...new Set(Object.keys(TYPES).map(fk))];
+    const keys=['alle',...new Set(Object.keys(TYPES).map(fk)),...(upcoming().some(isS)?[SONST]:[])];
     const list=upcoming().filter(x=>tfilter==='alle'||fk(x.type)===tfilter);
     const pv=privUp();
     return(pv.length?'<div class="sec" style="margin-top:0">Einzeltermine und Erstanamnesen</div>'+pv.map(v=>privRow(v,true)).join('')+'<div class="sec">Kurse</div>':'')+'<p class="small" style="margin:0 2px 10px">Alle '+upcoming().length+' kommenden Termine. Antippen, um Datum, Uhrzeit, Ort und Teilnehmerzahl zu ändern oder Anwesenheit einzutragen.</p><div class="chips">'+keys.map(k=>'<button data-tfilter="'+k+'" aria-pressed="'+(tfilter===k)+'">'+(k==='alle'?'Alle':esc(fkName(k)))+'</button>').join('')+'</div>'+grouped(list);
@@ -456,6 +456,7 @@ const V={
     const tops=Object.keys(S.teams).filter(n=>S.teams[n].status==='ok').sort((a,b)=>a.localeCompare(b,'de')).map(n=>'<option>'+esc(n)+'</option>').join('');
     return'<div class="sec">Einzeltermin oder Erstanamnese</div><form class="card" id="f-priv"><label for="v-art">Art</label><select id="v-art"><option value="einzel">Einzeltermin</option><option value="anamnese">Erstanamnese (bestätigt erst nach 40 € Anzahlung)</option></select><label for="v-team">Team</label><select id="v-team">'+tops+'</select><div class="two"><div><label for="v-tag">Datum</label><input id="v-tag" type="date" required value="'+ymd(new Date(Date.now()+3*864e5))+'"></div><div><label for="v-preis">Preis (€)</label><input id="v-preis" type="number" min="0" step="0.5" inputmode="decimal" required value="40"></div></div><div class="two"><div><label for="v-von">Beginn</label><input id="v-von" type="time" required value="16:00"></div><div><label for="v-bis">Ende</label><input id="v-bis" type="time" required value="17:00"></div></div><label for="v-ort">Ort</label><input id="v-ort" required placeholder="z. B. Hundeplatz oder bei euch zu Hause"><label for="v-hint">Hinweise</label><textarea id="v-hint" rows="3" placeholder="z. B. Bitte Schleppleine mitbringen"></textarea><p class="small" style="margin:8px 0 0">Der Termin erscheint nur bei diesem Team. Es bekommt beim nächsten Öffnen der App einen Hinweis und muss die Buchung bestätigen.</p><button class="btn">Termin festlegen</button></form>'
     +'<div class="sec">Neuen Kurstermin anlegen</div><form class="card" id="f-kurs"><label for="k-typ">Kursart</label><select id="k-typ">'+opts+'</select><div class="two"><div><label for="k-tag">Datum</label><input id="k-tag" type="date" required value="'+ymd(new Date(Date.now()+2*864e5))+'"></div><div><label for="k-zeit">Beginn</label><input id="k-zeit" type="time" required value="18:00"></div></div><div class="two"><div><label for="k-bis">Ende</label><input id="k-bis" type="time" required value="19:00"></div><div><label for="k-ort">Ort (optional)</label><input id="k-ort" placeholder="z. B. Hundeplatz"></div></div><div class="two"><div><label for="k-min">Mindestens</label><input id="k-min" type="number" min="1" max="30" value="3"></div><div><label for="k-plaetze">Maximal</label><input id="k-plaetze" type="number" min="1" max="30" value="8"></div></div><button class="btn">Termin veröffentlichen</button></form>'
+    +'<div class="sec">Sonstigen Kurs anbieten</div><form class="card" id="f-sonst"><p class="small" style="margin-top:0">Für einmalige Angebote wie Workshops, Social Walks oder Seminare. Alle freigegebenen Teams sehen den Kurs unter Termine und können ihn buchen, ohne Abzug von einer Karte.</p><label for="o-name">Name des Kurses</label><input id="o-name" required placeholder="z. B. Social Walk am See"><label for="o-info">Weitere Informationen (optional)</label><textarea id="o-info" rows="3" placeholder="z. B. Was euch erwartet, was ihr mitbringen sollt"></textarea><div class="two"><div><label for="o-tag">Datum</label><input id="o-tag" type="date" required value="'+ymd(new Date(Date.now()+7*864e5))+'"></div><div><label for="o-ort">Ort</label><input id="o-ort" placeholder="z. B. Hundeplatz"></div></div><div class="two"><div><label for="o-von">Beginn</label><input id="o-von" type="time" required value="10:00"></div><div><label for="o-bis">Ende</label><input id="o-bis" type="time" required value="12:00"></div></div><div class="two"><div><label for="o-min">Mindestens</label><input id="o-min" type="number" min="1" max="50" value="3"></div><div><label for="o-max">Maximal</label><input id="o-max" type="number" min="1" max="50" value="8"></div></div><label for="o-preis">Preis pro Team (€)</label><input id="o-preis" type="number" min="0" step="0.5" inputmode="decimal" placeholder="leer = kostenlos"><div class="two"><div><label for="o-stopd">Anmeldeschluss</label><input id="o-stopd" type="date"></div><div><label for="o-stopt">Uhrzeit</label><input id="o-stopt" type="time"></div></div><p class="small" style="margin:4px 0 0">Ohne Anmeldeschluss ist die Buchung bis Kursbeginn möglich.</p><label class="att"><input type="checkbox" id="o-news" checked>Als Neuigkeit an alle Teams ankündigen</label><button class="btn">Kurs veröffentlichen</button></form>'
     +'<div class="sec">Kursarten und Anmeldestopp</div><p class="small" style="margin:-4px 2px 10px">Der Anmeldestopp gilt für alle Termine der Kursart. Einzelne Termine kannst du beim Termin selbst abweichend einstellen.</p>'+Object.entries(TYPES).map(([k,t])=>{const[d,tm]=rule(k);return'<form class="card f-rule" data-ty="'+k+'"><b>'+esc(t.n)+'</b><br><span class="small">Karte: '+esc(GROUPS[t.g])+' · Standard '+t.min+' bis '+t.cap+' Teams</span><div class="two"><div><label for="r-d-'+k+'">Anmeldestopp</label><select id="r-d-'+k+'">'+[[0,'am Kurstag'],[1,'am Vortag'],[2,'2 Tage vorher'],[3,'3 Tage vorher']].map(([v,l])=>'<option value="'+v+'"'+(v===d?' selected':'')+'>'+l+'</option>').join('')+'</select></div><div><label for="r-t-'+k+'">bis Uhrzeit</label><input id="r-t-'+k+'" type="time" value="'+tm+'"></div></div><button class="btn ghost">Speichern</button></form>'}).join('');
   },
   hist(){
@@ -471,8 +472,8 @@ const V={
      +(()=>{const pr=k=>privs.filter(v=>v.pk===k&&v.st==='bestätigt');const e=pr('einzel'),a=pr('anamnese');const es=e.reduce((s,v)=>s+v.price,0),as=a.reduce((s,v)=>s+v.price,0);
        return'<div class="card"><table class="pt"><thead><tr><th>Kurskarte</th><th class="r">3er</th><th class="r">10er</th><th class="r">Summe</th></tr></thead><tbody>'+rows+'</tbody><thead><tr><th style="padding-top:14px">Einzeltraining</th><th class="r" colspan="2" style="padding-top:14px">Anzahl</th><th class="r" style="padding-top:14px">Summe</th></tr></thead><tbody><tr><td>Einzelstunden</td><td class="r" colspan="2">'+e.length+'</td><td class="r">'+eur(es)+'</td></tr><tr><td>Kurs-Einzelbuchungen</td><td class="r" colspan="2">'+sgl.length+'</td><td class="r">'+eur(sglSum)+(sglNo?'*':'')+'</td></tr><tr><td>Erstanamnesen</td><td class="r" colspan="2">'+a.length+'</td><td class="r">'+eur(as)+'</td></tr><tr><td><b>Gesamt</b></td><td class="r" colspan="2"></td><td class="r"><b>'+eur(sum)+'</b></td></tr></tbody></table><p class="small" style="margin:8px 0 0">Gezählt werden bestätigte Termine.'+(sglNo?' * '+sglNo+' Einzelbuchung(en) im Welpenkurs ohne Preis.':'')+'</p></div>'})()
      +'<div class="sec">Verkäufe im '+esc(mName(hmonth).split(' ')[0])+'</div>'
-     +(list.length?list.map(x=>'<button class="row" style="grid-template-columns:52px minmax(0,1fr) auto" data-team="'+esc(x.team)+'"><span class="m" style="font-weight:800;color:var(--ink)">'+esc(fmtD(x.d).replace(/\d{4}$/,''))+'</span><span><span class="n">'+esc(x.team)+'</span><br><span class="m">'+(x.kind==='card'?cardName(x.size)+' · '+esc(GROUPS[x.g])+(x.st!=='storniert'&&!x.paid?' · <b>unbezahlt</b>':''):x.kind==='priv'?esc(x.label):'Einzelbuchung · '+esc(TYPES[x.type].n))+'</span></span><span class="pill'+(x.st==='storniert'?' lock':'')+'">'+(x.kind==='card'?(x.st==='storniert'?'storniert':eur(PRICE[x.g]?.[x.size]||0)):x.kind==='priv'?(x.st==='offen'?'unbestätigt':eur(x.price)):(x.price==null?'Preis fehlt':eur(x.price)))+'</span></button>').join(''):'<div class="card">Keine Verkäufe in diesem Monat.</div>')
-     +'<p class="small">Umsatz nach den Kartenpreisen eurer Website. Einzeltermine mit dem festgelegten Preis, sobald das Team bestätigt hat. Kurs-Einzelbuchungen: Rüpelkurs 20 €, Erziehungskurs 25 €, Rally Obedience 15 €.</p>';
+     +(list.length?list.map(x=>'<button class="row" style="grid-template-columns:52px minmax(0,1fr) auto" data-team="'+esc(x.team)+'"><span class="m" style="font-weight:800;color:var(--ink)">'+esc(fmtD(x.d).replace(/\d{4}$/,''))+'</span><span><span class="n">'+esc(x.team)+'</span><br><span class="m">'+(x.kind==='card'?cardName(x.size)+' · '+esc(GROUPS[x.g])+(x.st!=='storniert'&&!x.paid?' · <b>unbezahlt</b>':''):x.kind==='priv'?esc(x.label):'Einzelbuchung · '+esc(x.name||TYPES[x.type].n))+'</span></span><span class="pill'+(x.st==='storniert'?' lock':'')+'">'+(x.kind==='card'?(x.st==='storniert'?'storniert':eur(PRICE[x.g]?.[x.size]||0)):x.kind==='priv'?(x.st==='offen'?'unbestätigt':eur(x.price)):(x.price==null?'Preis fehlt':eur(x.price)))+'</span></button>').join(''):'<div class="card">Keine Verkäufe in diesem Monat.</div>')
+     +'<p class="small">Umsatz nach den Kartenpreisen eurer Website. Einzeltermine mit dem festgelegten Preis, sobald das Team bestätigt hat. Kurs-Einzelbuchungen: Rüpelkurs 20 €, Erziehungskurs 25 €, Rally Obedience 15 €, sonstige Kurse mit dem festgelegten Preis.</p>';
   },
   news(){
     return'<div class="sec">Neuigkeit an alle Teams</div><form class="card" id="f-news"><label for="n-t">Überschrift</label><input id="n-t" required placeholder="z. B. Training fällt aus"><label for="n-b">Text</label><textarea id="n-b" rows="4" required></textarea><label for="n-img">Bild (optional)</label><input id="n-img" type="file" accept="image/*"><div id="n-prev">'+(newsImg?'<img class="nimg" src="'+esc(newsImg)+'" alt="Vorschau"><button type="button" class="linkbtn" id="n-rm">Bild entfernen</button>':'')+'</div><button class="btn">Posten</button></form><div class="sec">Bisher gepostet</div>'+S.news.map(newsHTML).join('');
@@ -498,12 +499,12 @@ function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clear
 function close(){$('sheet').classList.remove('on');$('panel').dataset.note='';if(deferred){deferred=false;setTimeout(()=>{if(!$('sheet').classList.contains('on'))render()},0)}}
 function open(id){
   const x=S.sessions.find(s=>s.id===id);if(!x)return;
-  const T=TYPES[x.type];const free=x.cap-x.people.length;
+  const T=isS(x)?{n:tN(x),d:x.info||'',g:''}:TYPES[x.type];const free=x.cap-x.people.length;
   const hours=(parse(x.day,x.time)-new Date())/36e5;
-  let h='<h3>'+esc(T.n)+'</h3><div class="small">'+esc(fmtDay(x.day))+', '+esc(x.time)+'–'+endT(x)+' Uhr</div>'+(T.d?'<p>'+esc(T.d)+'</p>':'')+''+(role==='team'&&(x.hints||[]).length&&x.people.includes(ME)?'<div class="warnbox">'+x.hints.map(h=>esc(h.txt)).join('<br>')+'</div>':'')+'<dl><dt>Ort</dt><dd>'+ortTxt(x)+'</dd><dt>Plätze</dt><dd>'+x.people.length+' von '+x.cap+' belegt'+(x.wait.length?', '+x.wait.length+' auf Warteliste':'')+'</dd><dt>Anmeldung bis</dt><dd>'+esc(stopTxt(x))+'</dd><dt>Findet statt</dt><dd>ab '+x.min+' Teams'+(x.people.length<x.min?' · noch '+(x.min-x.people.length)+(x.min-x.people.length===1?' fehlt':' fehlen'):' · gesichert')+'</dd></dl>';
+  let h='<h3>'+esc(T.n)+'</h3><div class="small">'+esc(fmtDay(x.day))+', '+esc(x.time)+'–'+endT(x)+' Uhr</div>'+(T.d?'<p style="white-space:pre-line">'+esc(T.d)+'</p>':'')+''+(role==='team'&&(x.hints||[]).length&&x.people.includes(ME)?'<div class="warnbox">'+x.hints.map(h=>esc(h.txt)).join('<br>')+'</div>':'')+'<dl><dt>Ort</dt><dd>'+ortTxt(x)+'</dd>'+(isS(x)?'<dt>Preis</dt><dd>'+(x.price?eur(x.price):'kostenlos')+'</dd>':'')+'<dt>Plätze</dt><dd>'+x.people.length+' von '+x.cap+' belegt'+(x.wait.length?', '+x.wait.length+' auf Warteliste':'')+'</dd><dt>Anmeldung bis</dt><dd>'+esc(stopTxt(x))+'</dd><dt>Findet statt</dt><dd>ab '+x.min+' Teams'+(x.people.length<x.min?' · noch '+(x.min-x.people.length)+(x.min-x.people.length===1?' fehlt':' fehlen'):' · gesichert')+'</dd></dl>';
   if(role==='team'){
     if(x.people.includes(ME)){
-      h+=!closed(x)?'<button class="btn warn" data-act="cancel">Buchung stornieren</button><p class="small">Kostenlos bis '+esc(stopTxt(x))+'. Die Einheit geht zurück auf eure Karte für '+esc(GROUPS[T.g])+'.</p>':'<button class="btn" disabled>Stornieren nicht mehr möglich</button><p class="small">Der Anmeldestopp ist vorbei, die Buchung gilt als gebucht und die Einheit wird abgezogen.</p>';
+      h+=!closed(x)?'<button class="btn warn" data-act="cancel">Buchung stornieren</button><p class="small">Kostenlos bis '+esc(stopTxt(x))+'.'+(isS(x)?'':' Die Einheit geht zurück auf eure Karte für '+esc(GROUPS[T.g])+'.')+'</p>':'<button class="btn" disabled>Stornieren nicht mehr möglich</button><p class="small">Der Anmeldestopp ist vorbei, die Buchung gilt als gebucht und die Einheit wird abgezogen.</p>';
     }else if(x.wait.includes(ME)){
       h+='<button class="btn ghost" data-act="unwait">Von Warteliste nehmen</button><p class="small">Du bist auf Platz '+(x.wait.indexOf(ME)+1)+'. Wird ein Platz frei, rückst du automatisch nach.</p>';
     }else if(!ok(x.type)){
@@ -512,14 +513,15 @@ function open(id){
       h+='<button class="btn" disabled>Anmeldeschluss vorbei</button><p class="small">Anmeldungen waren bis '+esc(stopTxt(x))+' möglich.</p>';
     }else if(free>0){
       if(blocked(me())){h+='<button class="btn" disabled>Buchung gesperrt</button><p class="small">Die Tollwutimpfung ist abgelaufen. Bitte unter Mein Team aktualisieren.</p>'}else{
+      if(isS(x)){h+='<button class="btn" data-act="book">Verbindlich buchen'+(x.price?' · '+eur(x.price):'')+'</button><p class="small">'+(x.price?'Wird nicht von einer Karte abgezogen. Bezahlt wird direkt beim Trainer-Team.':'Dieser Kurs ist kostenlos.')+' Kostenlos stornieren bis '+esc(stopTxt(x))+'.</p>'}else{
       const c=cardOf(me(),x.type);const no=!cardOk(c);
-      h+='<button class="btn" data-act="book"'+(no?' disabled':'')+'>Verbindlich buchen · 1 Einheit</button><p class="small">'+(no?'Eure Karte für '+esc(GROUPS[T.g])+' ist '+(c&&c.left>0?'abgelaufen':'aufgebraucht')+'. Eine neue 3er- oder 10er-Karte gibt es vor Ort.':'Wird von eurer Karte für '+esc(GROUPS[T.g])+' abgezogen. Danach noch '+(c.left-1)+' übrig.')+'</p>';}
+      h+='<button class="btn" data-act="book"'+(no?' disabled':'')+'>Verbindlich buchen · 1 Einheit</button><p class="small">'+(no?'Eure Karte für '+esc(GROUPS[T.g])+' ist '+(c&&c.left>0?'abgelaufen':'aufgebraucht')+'. Eine neue 3er- oder 10er-Karte gibt es vor Ort.':'Wird von eurer Karte für '+esc(GROUPS[T.g])+' abgezogen. Danach noch '+(c.left-1)+' übrig.')+'</p>';}}
     }else h+='<button class="btn ghost" data-act="wait"'+(blocked(me())?' disabled':'')+'>Auf die Warteliste</button>';
   }else{
-    h+='<div class="sec">Termin bearbeiten</div><div class="two"><div><label for="s-tag">Datum</label><input id="s-tag" type="date" value="'+esc(x.day)+'"></div><div><label for="s-ort">Ort</label><input id="s-ort" value="'+esc(x.ort||'')+'" placeholder="z. B. Hundeplatz"></div></div><div class="two"><div><label for="s-von">Beginn</label><input id="s-von" type="time" value="'+esc(x.time)+'"></div><div><label for="s-bis">Ende</label><input id="s-bis" type="time" value="'+esc(endT(x))+'"></div></div><div class="two"><div><label for="s-min">Mindestens</label><input id="s-min" type="number" min="1" max="30" value="'+x.min+'"></div><div><label for="s-max">Maximal</label><input id="s-max" type="number" min="1" max="30" value="'+x.cap+'"></div></div><div class="two"><div><label for="s-stopd">Anmeldestopp Datum</label><input id="s-stopd" type="date" value="'+ymd(stopOf(x))+'"></div><div><label for="s-stopt">Uhrzeit</label><input id="s-stopt" type="time" value="'+pad(stopOf(x).getHours())+':'+pad(stopOf(x).getMinutes())+'"></div></div><button class="btn" data-act="edit">Änderungen speichern</button>'
+    h+='<div class="sec">Termin bearbeiten</div>'+(isS(x)?'<label for="s-name">Name des Kurses</label><input id="s-name" value="'+esc(x.name||'')+'"><label for="s-info">Weitere Informationen</label><textarea id="s-info" rows="3">'+esc(x.info||'')+'</textarea><label for="s-preis">Preis pro Team (€, leer = kostenlos)</label><input id="s-preis" type="number" min="0" step="0.5" inputmode="decimal" value="'+(x.price??'')+'">':'')+'<div class="two"><div><label for="s-tag">Datum</label><input id="s-tag" type="date" value="'+esc(x.day)+'"></div><div><label for="s-ort">Ort</label><input id="s-ort" value="'+esc(x.ort||'')+'" placeholder="z. B. Hundeplatz"></div></div><div class="two"><div><label for="s-von">Beginn</label><input id="s-von" type="time" value="'+esc(x.time)+'"></div><div><label for="s-bis">Ende</label><input id="s-bis" type="time" value="'+esc(endT(x))+'"></div></div><div class="two"><div><label for="s-min">Mindestens</label><input id="s-min" type="number" min="1" max="30" value="'+x.min+'"></div><div><label for="s-max">Maximal</label><input id="s-max" type="number" min="1" max="30" value="'+x.cap+'"></div></div><div class="two"><div><label for="s-stopd">Anmeldestopp Datum</label><input id="s-stopd" type="date" value="'+ymd(stopOf(x))+'"></div><div><label for="s-stopt">Uhrzeit</label><input id="s-stopt" type="time" value="'+pad(stopOf(x).getHours())+':'+pad(stopOf(x).getMinutes())+'"></div></div><button class="btn" data-act="edit">Änderungen speichern</button>'
      +'<div class="sec">Hinweis an alle Teilnehmer</div><div class="card"><label for="s-hint">Nachricht bei kurzfristigen Änderungen</label><textarea id="s-hint" rows="3" placeholder="z. B. Bitte heute Gummistiefel mitbringen, der Platz ist nass."></textarea><button class="btn" data-act="hint">An '+x.people.length+(x.people.length===1?' Team':' Teams')+' senden</button>'+((x.hints||[]).length?'<p class="small" style="margin:10px 0 0">Bereits gesendet: '+x.hints.map(h=>esc(h.txt)).join(' · ')+'</p>':'')+'</div>'
      +'<div class="sec">Kurs zusammenlegen</div><div class="card">'+(x.people.length<x.min?'<div class="warnbox" style="margin-bottom:8px">Mindestzahl nicht erreicht: '+x.people.length+' von '+x.min+' Teams.</div>':'')+'<label for="s-merge">Teams verschieben zu</label><select id="s-merge">'+upcoming().filter(o=>o!==x).sort((a,b)=>(a.day===x.day?0:1)-(b.day===x.day?0:1)||(a.day+a.time).localeCompare(b.day+b.time)).map(o=>'<option value="'+esc(o.id)+'">'+esc(fmtShort(o.day))+', '+esc(o.time)+' · '+esc(TYPES[o.type].n)+' ('+o.people.length+'/'+o.cap+')</option>').join('')+'</select><p class="small" style="margin:8px 0 0">Alle '+x.people.length+' Teams wechseln in den gewählten Termin und bekommen beim nächsten Öffnen der App einen Hinweis. Dieser Termin entfällt. Die Einheiten bleiben gebucht.</p><button class="btn" data-act="merge">Zusammenlegen</button></div>'
-     +'<div class="sec">Team eintragen</div><div class="card"><label for="s-add">Team</label><select id="s-add">'+Object.keys(S.teams).filter(n=>S.teams[n].status==='ok'&&S.teams[n].allowed.includes(x.type)&&!x.people.includes(n)).sort((a,b)=>a.localeCompare(b,'de')).map(n=>'<option>'+esc(n)+'</option>').join('')+'</select><label for="s-mode">Abrechnung</label><select id="s-mode"><option value="card">Von der Karte abziehen</option><option value="single">Einzelbuchung ohne Karte</option></select><button class="btn ghost" data-act="add">Eintragen</button></div>'
+     +'<div class="sec">Team eintragen</div><div class="card"><label for="s-add">Team</label><select id="s-add">'+Object.keys(S.teams).filter(n=>S.teams[n].status==='ok'&&(isS(x)||S.teams[n].allowed.includes(x.type))&&!x.people.includes(n)).sort((a,b)=>a.localeCompare(b,'de')).map(n=>'<option>'+esc(n)+'</option>').join('')+'</select><label for="s-mode">Abrechnung</label><select id="s-mode">'+(isS(x)?'':'<option value="card">Von der Karte abziehen</option>')+'<option value="single">Einzelbuchung ohne Karte</option></select><button class="btn ghost" data-act="add">Eintragen</button></div>'
      +'<div class="sec">Anwesenheit</div>'+(x.people.length?x.people.map((p,i)=>'<label class="att"><input type="checkbox" data-present="'+i+'"'+(x.present.includes(p)?' checked':'')+'>'+esc(p)+((x.single||[]).includes(p)?' <span class="pill wait">Einzel</span>':'')+'</label>').join(''):'<p class="small">Noch keine Anmeldungen.</p>')
      +(x.wait.length?'<div class="sec">Warteliste</div>'+x.wait.map(p=>'<div class="att">'+esc(p)+'</div>').join(''):'')
      +'<button class="btn warn" data-act="drop">Termin absagen</button>';
@@ -538,19 +540,20 @@ function act(a){
     t.people.push(...moved);t.single=[...new Set([...(t.single||[]),...(x.single||[]).filter(p=>moved.includes(p))])];
     for(const p of x.wait)if(!t.people.includes(p)&&!t.wait.includes(p))t.wait.push(p);
     if(t.people.length>t.cap)t.cap=t.people.length;
-    t.merged=[...new Set([...(t.merged||[]),TYPES[x.type].n])];
+    t.merged=[...new Set([...(t.merged||[]),tN(x)])];
     S.notes=S.notes||{};
-    const msg={t:'Kurs zusammengelegt',b:'Euer '+TYPES[x.type].n+' am '+fmtShort(x.day)+' um '+x.time+' Uhr wird mit '+TYPES[t.type].n+' zusammengelegt, weil die Mindestteilnehmerzahl nicht erreicht wurde.',neu:fmtDay(t.day)+', '+t.time+'–'+endT(t)+' Uhr',ort:t.ort||''};
+    const msg={t:'Kurs zusammengelegt',b:'Euer '+tN(x)+' am '+fmtShort(x.day)+' um '+x.time+' Uhr wird mit '+tN(t)+' zusammengelegt, weil die Mindestteilnehmerzahl nicht erreicht wurde.',neu:fmtDay(t.day)+', '+t.time+'–'+endT(t)+' Uhr',ort:t.ort||''};
     for(const p of [...x.people,...x.wait])(S.notes[p]=S.notes[p]||[]).push(msg);
     S.sessions=S.sessions.filter(s=>s!==x);save();close();render();
     toast('Zusammengelegt. '+x.people.length+(x.people.length===1?' Team wird':' Teams werden')+' per Popup informiert.');return;
   }
-  if(a==='book'){x.people.push(ME);cardOf(me(),x.type).left--;toast('Gebucht! Bis '+fmtShort(x.day)+'.')}
-  if(a==='cancel'){const wasSingle=(x.single||[]).includes(ME);x.people=x.people.filter(p=>p!==ME);x.single=(x.single||[]).filter(p=>p!==ME);if(!wasSingle){const c=cardOf(me(),x.type);if(c)c.left++}const n=x.wait.shift();if(n){x.people.push(n);const c=S.teams[n]&&cardOf(S.teams[n],x.type);if(c)c.left--}toast('Storniert. Einheit gutgeschrieben.')}
+  if(a==='book'){x.people.push(ME);if(isS(x))x.single=[...(x.single||[]),ME];else cardOf(me(),x.type).left--;toast('Gebucht! Bis '+fmtShort(x.day)+'.')}
+  if(a==='cancel'){const wasSingle=(x.single||[]).includes(ME);x.people=x.people.filter(p=>p!==ME);x.single=(x.single||[]).filter(p=>p!==ME);if(!wasSingle){const c=cardOf(me(),x.type);if(c)c.left++}const n=x.wait.shift();if(n){x.people.push(n);if(isS(x))x.single=[...(x.single||[]),n];const c=S.teams[n]&&cardOf(S.teams[n],x.type);if(c)c.left--}toast(isS(x)?'Storniert.':'Storniert. Einheit gutgeschrieben.')}
   if(a==='edit'){
     const wasClosed=closed(x),before={day:x.day,time:x.time,end:endT(x),ort:x.ort||''};
     const mn=Math.max(1,+$('s-min').value||1),mx=Math.max(1,+$('s-max').value||1),day=$('s-tag').value,von=$('s-von').value,bis=$('s-bis').value;
     if(!day||!von||!bis)return toast('Bitte Datum, Beginn und Ende ausfüllen.');
+    if(isS(x)){const nm=$('s-name').value.trim();if(!nm)return toast('Bitte einen Namen für den Kurs angeben.');const pr=$('s-preis').value;x.name=nm;x.info=$('s-info').value.trim();x.price=pr===''?null:Math.max(0,+pr)}
     if(bis<=von)return toast('Das Ende muss nach dem Beginn liegen.');
     if(mn>mx)return toast('Mindestzahl darf nicht über der Maximalzahl liegen.');
     if(mx<x.people.length)return toast('Schon '+x.people.length+' Teams gebucht. Maximal darf nicht darunter liegen.');
@@ -558,30 +561,30 @@ function act(a){
     const oldDefault=ymd(stopOf(Object.assign({},x,{stop:'',day})))+'T'+(()=>{const d=stopOf(Object.assign({},x,{stop:'',day}));return pad(d.getHours())+':'+pad(d.getMinutes())})();
     x.stop=(sd+'T'+st)===oldDefault?'':sd+'T'+st;
     x.day=day;x.time=von;x.end=bis;x.ort=$('s-ort').value.trim();x.min=mn;x.cap=mx;
-    while(x.wait.length&&x.people.length<x.cap){const n=x.wait.shift();x.people.push(n);const c=S.teams[n]&&cardOf(S.teams[n],x.type);if(c)c.left--}
+    while(x.wait.length&&x.people.length<x.cap){const n=x.wait.shift();x.people.push(n);if(isS(x))x.single=[...(x.single||[]),n];const c=S.teams[n]&&cardOf(S.teams[n],x.type);if(c)c.left--}
     const lines=[];
     if(before.day!==x.day)lines.push(['Datum',fmtDay(before.day)+' → '+fmtDay(x.day)]);
     if(before.time!==x.time||before.end!==endT(x))lines.push(['Uhrzeit',before.time+'–'+before.end+' → '+x.time+'–'+endT(x)+' Uhr']);
     if(before.ort!==(x.ort||''))lines.push(['Ort',(before.ort||'noch offen')+' → '+(x.ort||'noch offen')]);
-    if(wasClosed&&lines.length&&x.people.length){notify(x.people,{t:'Änderung an eurem Termin',b:'Euer '+TYPES[x.type].n+' am '+fmtShort(before.day)+' wurde geändert.',lines});toast('Gespeichert. '+x.people.length+(x.people.length===1?' Team wird':' Teams werden')+' per Popup informiert.')}
+    if(wasClosed&&lines.length&&x.people.length){notify(x.people,{t:'Änderung an eurem Termin',b:'Euer Kurs „'+tN(x)+'“ am '+fmtShort(before.day)+' wurde geändert.',lines});toast('Gespeichert. '+x.people.length+(x.people.length===1?' Team wird':' Teams werden')+' per Popup informiert.')}
     else toast('Termin gespeichert. Die Teams sehen die Änderung sofort.');
   }
   if(a==='hint'){
     const txt=$('s-hint').value.trim();if(!txt)return toast('Bitte einen Hinweis eingeben.');if(!x.people.length)return toast('Noch keine Teilnehmer angemeldet.');
     x.hints=[...(x.hints||[]),{d:new Date().toISOString(),txt}];
-    notify(x.people,{t:'Hinweis zu eurem Termin',b:TYPES[x.type].n+' am '+fmtDay(x.day)+', '+x.time+' Uhr',txt});
+    notify(x.people,{t:'Hinweis zu eurem Termin',b:tN(x)+' am '+fmtDay(x.day)+', '+x.time+' Uhr',txt});
     toast('Hinweis an '+x.people.length+(x.people.length===1?' Team':' Teams')+' gesendet.');
   }
   if(a==='add'){
     const n=$('s-add').value;if(!n)return toast('Kein passendes Team verfügbar.');
     if(x.people.length>=x.cap)return toast('Termin ist voll. Erhöht zuerst die Maximalzahl.');
-    if($('s-mode').value==='card'){const c=cardOf(S.teams[n],x.type);if(!cardOk(c))return toast(n+' hat keine gültige Karte. Als Einzelbuchung eintragen?');c.left--;x.people.push(n);toast(n+' eingetragen, 1 Einheit abgezogen.')}
+    if($('s-mode').value==='card'&&!isS(x)){const c=cardOf(S.teams[n],x.type);if(!cardOk(c))return toast(n+' hat keine gültige Karte. Als Einzelbuchung eintragen?');c.left--;x.people.push(n);toast(n+' eingetragen, 1 Einheit abgezogen.')}
     else{x.people.push(n);x.single=[...(x.single||[]),n];toast(n+' als Einzelbuchung eingetragen.')}
     x.wait=x.wait.filter(p=>p!==n);
   }
   if(a==='wait'){x.wait.push(ME);toast('Du stehst auf der Warteliste.')}
   if(a==='unwait'){x.wait=x.wait.filter(p=>p!==ME);toast('Von der Warteliste genommen.')}
-  if(a==='drop'){if(x.people.length)notify(x.people,{t:'Termin abgesagt',b:'Euer '+TYPES[x.type].n+' am '+fmtDay(x.day)+' um '+x.time+' Uhr fällt aus.',txt:'Gebuchte Einheiten wurden euren Karten gutgeschrieben.'});for(const p of x.people){if((x.single||[]).includes(p))continue;const c=S.teams[p]&&cardOf(S.teams[p],x.type);if(c)c.left++}S.sessions=S.sessions.filter(s=>s!==x);S.news.unshift({t:'Abgesagt: '+TYPES[x.type].n+' am '+fmtShort(x.day),b:'Der Termin um '+x.time+' Uhr fällt aus. Gebuchte Einheiten wurden gutgeschrieben.',d:ymd(new Date()),by:'Trainer-Team'});toast('Termin abgesagt, Teams informiert.');close()}
+  if(a==='drop'){if(x.people.length)notify(x.people,{t:'Termin abgesagt',b:'Euer '+(isS(x)?'Kurs „'+tN(x)+'“':tN(x))+' am '+fmtDay(x.day)+' um '+x.time+' Uhr fällt aus.',txt:isS(x)?'':'Gebuchte Einheiten wurden euren Karten gutgeschrieben.'});for(const p of x.people){if((x.single||[]).includes(p))continue;const c=S.teams[p]&&cardOf(S.teams[p],x.type);if(c)c.left++}S.sessions=S.sessions.filter(s=>s!==x);S.news.unshift({t:'Abgesagt: '+tN(x)+' am '+fmtShort(x.day),b:'Der Termin um '+x.time+' Uhr fällt aus.'+(isS(x)?'':' Gebuchte Einheiten wurden gutgeschrieben.'),d:ymd(new Date()),by:'Trainer-Team'});toast('Termin abgesagt, Teams informiert.');close()}
   save();render();if(a!=='drop')open(id);
 }
 
@@ -668,6 +671,17 @@ document.addEventListener('submit',e=>{
     S.sessions.push({id:day+'-'+ty+'-'+time.replace(':','')+'-'+Date.now(),day,time,type:ty,end:bis,ort:$('k-ort').value.trim(),cap,min:mn,people:[],wait:[],present:[]});
     save();toast('Termin veröffentlicht. Teams können jetzt buchen.');tab='heute';render();
   }
+  if(e.target.id==='f-sonst'){
+    const name=$('o-name').value.trim(),info=$('o-info').value.trim(),day=$('o-tag').value,time=$('o-von').value,bis=$('o-bis').value,cap=Math.max(1,+$('o-max').value||1),mn=Math.max(1,+$('o-min').value||1),pr=$('o-preis').value,sd=$('o-stopd').value,st=$('o-stopt').value;
+    if(!name)return toast('Bitte einen Namen für den Kurs angeben.');if(!day||!time||!bis)return toast('Bitte Datum, Beginn und Ende ausfüllen.');
+    if(bis<=time)return toast('Das Ende muss nach dem Beginn liegen.');if(mn>cap)return toast('Mindestzahl darf nicht über der Maximalzahl liegen.');
+    if(parse(day,time)<=new Date())return toast('Der Kurs muss in der Zukunft liegen.');
+    if((sd&&!st)||(!sd&&st))return toast('Bitte beim Anmeldeschluss Datum und Uhrzeit angeben.');if(sd&&parse(sd,st)>parse(day,time))return toast('Der Anmeldeschluss muss vor dem Kursbeginn liegen.');
+    const x={id:day+'-sonst-'+time.replace(':','')+'-'+Date.now(),day,time,type:SONST,name,info,price:pr===''?null:Math.max(0,+pr),end:bis,ort:$('o-ort').value.trim(),cap,min:mn,stop:sd?sd+'T'+st:'',people:[],wait:[],single:[],present:[]};
+    S.sessions.push(x);
+    if($('o-news').checked)S.news.unshift({t:'Neu: '+name,b:fmtDay(day)+', '+time+'–'+bis+' Uhr'+(x.ort?' · '+x.ort:'')+(x.price?' · '+eur(x.price):'')+(info?'\n'+info:'')+'\nBuchen könnt ihr unter Termine.',d:ymd(new Date()),by:'Trainer-Team',ts:Date.now()});
+    save();toast('Kurs veröffentlicht. Teams können jetzt buchen.');tab='heute';tfilter='alle';render();return;
+  }
   if(e.target.id==='f-news'){
     const t=$('n-t').value.trim(),b=$('n-b').value.trim();if(!t||!b)return;
     const it={t,b,d:ymd(new Date()),by:'Trainer-Team',ts:Date.now()};if(newsImg)it.img=newsImg;S.news.unshift(it);
@@ -700,7 +714,7 @@ document.addEventListener('submit',e=>{
   const von=$('u-von').value,bis=$('u-bis').value,txt=$('u-txt').value.trim();
   if(!von||!bis)return toast('Bitte Von und Bis angeben.');if(bis<von)return toast('„Bis“ darf nicht vor „Von“ liegen.');
   const now=new Date(),hit=S.sessions.filter(x=>x.day>=von&&x.day<=bis&&parse(x.day,x.time)>now),per={};
-  for(const x of hit){for(const p of x.people){(per[p]=per[p]||[]).push([TYPES[x.type].n,fmtDay(x.day)+', '+x.time+' Uhr']);if((x.single||[]).includes(p))continue;const c=S.teams[p]&&cardOf(S.teams[p],x.type);if(c)c.left++}}
+  for(const x of hit){for(const p of x.people){(per[p]=per[p]||[]).push([tN(x),fmtDay(x.day)+', '+x.time+' Uhr']);if((x.single||[]).includes(p))continue;const c=S.teams[p]&&cardOf(S.teams[p],x.type);if(c)c.left++}}
   for(const[p,lines]of Object.entries(per))notify([p],{t:'Training fällt aus',b:(txt?txt+': ':'')+'Vom '+fmtD(von)+' bis '+fmtD(bis)+' findet kein Training statt. '+(lines.length===1?'Dieser gebuchte Termin fällt aus:':'Diese gebuchten Termine fallen aus:'),lines,txt:'Gebuchte Einheiten wurden euren Karten gutgeschrieben.'});
   S.sessions=S.sessions.filter(x=>!hit.includes(x));
   S.vac=[...(S.vac||[]),{id:'u'+Date.now(),von,bis,txt}];
