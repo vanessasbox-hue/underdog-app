@@ -219,7 +219,8 @@ const save=()=>{
 };
 function onData(){
   rebuild();
-  if(!started){if(got.size<need)return;started=true;if(role==='trainer')ensureSessions();tab=role==='trainer'?'heute':'start';render();return}
+  if(!started){if(got.size<need)return;started=true;checkNew(true);if(role==='trainer')ensureSessions();tab=role==='trainer'?'heute':'start';render();return}
+  checkNew(false);
   const a=document.activeElement;
   if($('sheet').classList.contains('on')&&$('panel').dataset.note){render();return}
   if($('sheet').classList.contains('on')||(a&&a.closest&&a.closest('#view')&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))){deferred=true;return}
@@ -236,7 +237,7 @@ function ensureSessions(){
 }
 const authErr=e=>({'auth/invalid-credential':'E-Mail oder Passwort stimmt nicht.','auth/wrong-password':'E-Mail oder Passwort stimmt nicht.','auth/user-not-found':'E-Mail oder Passwort stimmt nicht.','auth/invalid-login-credentials':'E-Mail oder Passwort stimmt nicht.','auth/email-already-in-use':'Für diese E-Mail-Adresse gibt es schon ein Konto. Bitte meldet euch an.','auth/weak-password':'Das Passwort ist zu schwach (mindestens 8 Zeichen).','auth/invalid-email':'Bitte eine gültige E-Mail-Adresse eingeben.','auth/too-many-requests':'Zu viele Versuche. Bitte kurz warten.','auth/network-request-failed':'Keine Internetverbindung.','auth/missing-password':'Bitte das Passwort eingeben.'}[e&&e.code]||'Das hat nicht geklappt ('+(e&&e.code||e)+').');
 async function onUser(u){
-  unsubs.forEach(f=>f());unsubs=[];R.clear();got.clear();need=0;started=false;deferred=false;S={teams:{},sessions:[],hist:{},privs:[],news:[],rules:{},notes:{},genUntil:'',vac:[]};ME='';close();
+  unsubs.forEach(f=>f());unsubs=[];nReset();R.clear();got.clear();need=0;started=false;deferred=false;S={teams:{},sessions:[],hist:{},privs:[],news:[],rules:{},notes:{},genUntil:'',vac:[]};ME='';close();
   if(!u){role='';UID='';EMAIL='';if(!['reg','trreg'].includes(tab))tab='login';render();return}
   UID=u.uid;EMAIL=(u.email||'').toLowerCase();role='load';tab='load';render();
   try{
@@ -750,6 +751,84 @@ document.addEventListener('submit',e=>{
   if(f.id==='f-login'){e.preventDefault();const bt=f.querySelector('button.btn');bt.disabled=true;FB.signInWithEmailAndPassword(auth,$('l-mail').value.trim(),$('l-pw').value).catch(er=>{bt.disabled=false;toast(authErr(er))});return}
   if(f.id==='f-trreg'){e.preventDefault();const m=$('tr-m').value.trim(),pw=$('tr-pw').value;if(!m)return toast('Bitte die E-Mail-Adresse eingeben.');if(pw.length<8)return toast('Das Passwort braucht mindestens 8 Zeichen.');if(pw!==$('tr-pw2').value)return toast('Die Passwörter stimmen nicht überein.');wantTrainer=true;const bt=f.querySelector('button.btn');bt.disabled=true;FB.createUserWithEmailAndPassword(auth,m,pw).catch(er=>{wantTrainer=false;bt.disabled=false;toast(authErr(er))});return}
   if(f.id==='f-tr'){e.preventDefault();const m=$('tr-mail').value.trim().toLowerCase();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(m))return toast('Bitte eine gültige E-Mail-Adresse eingeben.');const l=trList();if(l.includes(m))return toast('Diese Adresse ist schon eingetragen.');FB.setDoc(FB.doc(db,'config/trainers'),{emails:[...l,m]}).then(()=>{render();toast(m+' hat jetzt Zugang zum Trainer-Bereich.')}).catch(dbErr);return}
+});
+
+// Mitteilungen mit Hinweiston
+const N_KEY='ud-notif';
+let swReg=null,audioCtx=null,nSeen=new Set(),nReady=false;
+const nOn=()=>{try{return localStorage.getItem(N_KEY)==='1'}catch(e){return false}};
+const nSet=v=>{try{localStorage.setItem(N_KEY,v?'1':'0')}catch(e){}};
+const nCan=()=>'Notification' in window&&'serviceWorker' in navigator;
+const nPerm=()=>nCan()?Notification.permission:'unsupported';
+const isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const isStandalone=()=>(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;
+if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').then(r=>{swReg=r}).catch(e=>console.warn('SW',e));
+function unlockAudio(){try{if(!audioCtx){const C=window.AudioContext||window.webkitAudioContext;if(C)audioCtx=new C()}if(audioCtx&&audioCtx.state==='suspended')audioCtx.resume()}catch(e){}}
+document.addEventListener('pointerdown',unlockAudio,{passive:true});
+function ding(){
+  if(!audioCtx)return;
+  try{const t0=audioCtx.currentTime;[[880,0],[1318.5,.16]].forEach(([f,d])=>{const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(0,t0+d);g.gain.linearRampToValueAtTime(.35,t0+d+.02);g.gain.exponentialRampToValueAtTime(.001,t0+d+.45);o.connect(g);g.connect(audioCtx.destination);o.start(t0+d);o.stop(t0+d+.5)})}catch(e){}
+}
+async function sysNote(t,b,tag){
+  if(nPerm()!=='granted')return false;
+  try{const r=swReg||await navigator.serviceWorker.getRegistration();if(r){await r.showNotification(t,{body:b,icon:'icon-192.png',badge:'icon-192.png',tag:tag||'',renotify:!!tag,silent:false,data:{url:location.href.split('#')[0]}});return true}}catch(e){console.warn(e)}
+  try{new Notification(t,{body:b,icon:'icon-192.png'});return true}catch(e){return false}
+}
+function nEvents(){
+  const ev=[];
+  if(role==='team'&&ME){
+    for(const m of((S.notes||{})[ME]||[]))ev.push({k:'n:'+JSON.stringify([m.t,m.b,m.txt||'',m.lines||'',m.neu||'',m.priv||'']),t:m.t,b:m.b+(m.txt?' '+m.txt:''),pop:true});
+    if(me().status==='ok')for(const it of S.news)ev.push({k:'w:'+(it.id||it.t),t:'Neuigkeit: '+it.t,b:it.b||''});
+    if(me().status==='ok')ev.push({k:'ok',t:'Ihr seid freigeschaltet',b:'Euer Team wurde vom Trainer-Team freigegeben. Ihr könnt jetzt Kurse buchen.'});
+  }else if(role==='trainer'){
+    for(const[n,t]of Object.entries(S.teams))if(t.status==='pending')ev.push({k:'r:'+n,t:'Neue Anmeldung',b:n+' hat sich angemeldet und wartet auf Freigabe.'});
+    for(const v of S.privs)if(v.kind!=='anamnese'&&(v.st==='bestätigt'||v.st==='abgelehnt'))ev.push({k:'p:'+v.id+':'+v.st+':'+v.day+v.time,t:'Einzeltermin '+v.st,b:v.team+' hat den Termin am '+fmtShort(v.day)+' um '+v.time+' Uhr '+v.st+'.'});
+  }
+  return ev;
+}
+function checkNew(first){
+  const ev=nEvents();
+  if(first||!nReady){for(const e of ev)nSeen.add(e.k);nReady=true;return}
+  const fresh=ev.filter(e=>!nSeen.has(e.k));
+  for(const e of ev)nSeen.add(e.k);
+  if(!fresh.length||!nOn())return;
+  if(document.visibilityState==='visible'){
+    ding();
+    const e=fresh.find(x=>!x.pop);if(e)setTimeout(()=>toast(e.t+(e.b?': '+e.b:'')),50);
+  }else{
+    ding();
+    if(fresh.length>3)sysNote('Underdog',fresh.length+' neue Mitteilungen','ud-sammel');
+    else fresh.forEach(e=>sysNote(e.t,e.b,e.k.slice(0,60)));
+  }
+}
+function nReset(){nSeen=new Set();nReady=false}
+const notifHTML=()=>{
+  const p=nPerm(),on=nOn();
+  const what=role==='trainer'?'bei neuen Anmeldungen und wenn ein Team einen Einzeltermin bestätigt oder ablehnt':'bei Terminänderungen, Absagen, Hinweisen vom Trainer-Team, neuen Einzelterminen und Neuigkeiten';
+  let h='<div class="sec">Mitteilungen</div><div class="card" id="notif-card"><p class="small" style="margin-top:0">Mit Hinweiston '+what+'.</p>';
+  if(p==='unsupported'){
+    h+=isIOS&&!isStandalone()?'<p class="small"><b>Auf dem iPhone:</b> Mitteilungen gibt es nur, wenn die App auf dem Home-Bildschirm liegt. In Safari unten auf <b>Teilen</b> und dann auf <b>„Zum Home-Bildschirm“</b> tippen, die App über das neue Symbol öffnen und hier einschalten.</p>':'<p class="small">Dieser Browser zeigt keine Mitteilungen an. Den Hinweiston in der App könnt ihr trotzdem einschalten.</p>';
+    h+=on?'<p class="small"><b>Hinweiston ist an.</b></p><button class="btn ghost" id="n-off">Hinweiston ausschalten</button>':'<button class="btn" id="n-on">Hinweiston einschalten</button>';
+  }else if(p==='denied'){
+    h+='<p class="small"><b>Mitteilungen sind blockiert.</b> Bitte in den Einstellungen des Handys (bzw. des Browsers) bei Underdog die Mitteilungen erlauben.</p>'+(on?'<button class="btn ghost" id="n-off">Hinweiston ausschalten</button>':'<button class="btn ghost" id="n-on">Nur Hinweiston einschalten</button>');
+  }else if(on&&p==='granted'){
+    h+='<p class="small"><b>Mitteilungen sind an.</b></p><button class="btn ghost" id="n-test">Test-Mitteilung senden</button><button class="btn ghost" id="n-off" style="margin-bottom:0">Mitteilungen ausschalten</button>';
+  }else h+='<button class="btn" id="n-on" style="margin-bottom:0">Mitteilungen einschalten</button>';
+  return h+'<p class="small" style="margin-bottom:0">Mitteilungen kommen, solange die App geöffnet ist oder im Hintergrund läuft.</p></div>';
+};
+{const _t=V.team;V.team=()=>{const h=_t(),i=h.lastIndexOf('<div class="sec">Konto</div>');return i<0?h+notifHTML():h.slice(0,i)+notifHTML()+h.slice(i)};}
+{const _k=V.kurse;V.kurse=()=>{const h=_k(),i=h.lastIndexOf('<div class="sec">Konto</div>');return i<0?h+notifHTML():h.slice(0,i)+notifHTML()+h.slice(i)};}
+function nRefresh(){const c=$('notif-card');if(!c)return;const w=document.createElement('div');w.innerHTML=notifHTML();c.previousElementSibling.remove();c.replaceWith(...w.childNodes)}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.id==='n-on'){
+    unlockAudio();
+    if(nPerm()==='default'){Notification.requestPermission().then(r=>{nSet(true);nRefresh();if(r==='granted'){ding();sysNote('Underdog','Mitteilungen sind eingeschaltet.','ud-test');toast('Mitteilungen sind eingeschaltet.')}else{ding();toast('Mitteilungen nicht erlaubt. Der Hinweiston in der App ist an.')}}).catch(()=>{nSet(true);nRefresh()})}
+    else{nSet(true);nRefresh();ding();toast(nPerm()==='granted'?'Mitteilungen sind eingeschaltet.':'Hinweiston ist eingeschaltet.')}
+    return;
+  }
+  if(b.id==='n-off'){nSet(false);nRefresh();toast('Ausgeschaltet.');return}
+  if(b.id==='n-test'){unlockAudio();ding();sysNote('Underdog','So sieht eine Mitteilung aus.','ud-test').then(ok=>toast(ok?'Test-Mitteilung gesendet.':'Mitteilung konnte nicht angezeigt werden.'));return}
 });
 
 const tick=()=>{const d=new Date();$('clock').textContent=d.getHours()+':'+pad(d.getMinutes())};tick();setInterval(tick,30000);
