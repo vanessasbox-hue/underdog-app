@@ -270,6 +270,7 @@ function boot(){
 const trList=()=>{const d=R.get('config/trainers');return d?(d.emails||[]):TRAINERS};
 const logoutHTML=()=>'<div class="sec">Konto</div><div class="card"><div class="small">Angemeldet als '+esc(EMAIL)+'</div><button class="btn ghost" id="logout" style="margin-bottom:0">Abmelden</button></div>';
 const pwF=(id,l,ac)=>'<label for="'+id+'">'+l+'</label><input id="'+id+'" type="password" minlength="8" required autocomplete="'+ac+'">';
+function delTeamName(n){if(db&&role==='trainer')FB.deleteDoc(FB.doc(db,'teamnames',n.replace(/\//g,'-'))).catch(e=>console.error(e))}
 
 let hmonth='';let role='',tab='load',filter='alle',tfilter='alle',q='';
 const $=id=>document.getElementById(id);
@@ -312,6 +313,13 @@ function teamRows(){
   const tag=n=>S.teams[n].status==='pending'?'Wartet auf Freigabe':blocked(S.teams[n])?'Tollwut abgelaufen · gesperrt':S.teams[n].allowed.length+(S.teams[n].allowed.length===1?' Kursart':' Kursarten')+' freigegeben';
   return(pend.length?'<div class="sec">Freigabe offen ('+pend.length+')</div>'+pend.map(n=>'<button class="row" style="grid-template-columns:minmax(0,1fr) auto" data-team="'+esc(n)+'"><span><span class="n">'+esc(n)+'</span><br><span class="m">'+esc(tag(n))+'</span></span><span class="pill wait">Prüfen</span></button>').join('')+'<div class="sec">Alle Teams</div>':'')+list.map(n=>{const t=S.teams[n];return'<button class="row" style="grid-template-columns:minmax(0,1fr) auto" data-team="'+esc(n)+'"><span><span class="n">'+esc(n)+'</span><br><span class="m">'+(S.teams[n].kd?esc(S.teams[n].kd)+' · ':'')+esc(tag(n))+'</span></span><span class="m" style="text-align:right">'+Object.entries(t.cards).map(([g,c])=>esc(GSHORT[g])+' '+c.left+'/'+c.size+(unpaid(t,g)?' <b>· unbezahlt</b>':'')).join('<br>')+'</span></button>'}).join('')||'<div class="card">Kein Team gefunden.</div>';
 }
+function delTeam(n){
+  const rm=a=>Array.isArray(a)?a.filter(p=>p!==n):a;
+  for(const x of S.sessions){x.people=rm(x.people);x.wait=rm(x.wait);x.single=rm(x.single);x.present=rm(x.present)}
+  S.privs=S.privs.filter(v=>v.team!==n);
+  delete S.teams[n];if(S.hist)delete S.hist[n];if(S.notes)delete S.notes[n];
+  if(typeof delTeamName==='function')delTeamName(n);
+}
 function openTeam(n){
   const t=S.teams[n];if(!t)return;
   if(t.status==='pending'){
@@ -326,7 +334,8 @@ function openTeam(n){
    +histHTML(n)
    +(()=>{const sg=S.sessions.filter(x=>(x.single||[]).includes(n));return'<div class="sec">Einzelbuchungen ohne Karte</div><div class="card">'+(sg.length?sg.map(x=>'<div class="att" style="justify-content:space-between"><span>'+esc(tN(x))+'</span><span class="small">'+esc(fmtShort(x.day))+', '+esc(x.time)+'</span></div>').join(''):'<span class="small">Keine. Einzelbuchungen tragt ihr beim jeweiligen Termin ein.</span>')+'</div>'})()+'<div class="sec">Darf buchen</div>'
    +Object.entries(TYPES).map(([k,T])=>'<label class="att"><input type="checkbox" data-allow="'+k+'"'+(t.allowed.includes(k)?' checked':'')+'>'+esc(T.n)+'</label>').join('')
-   +'<button class="btn" data-act="close">Fertig</button>';
+   +'<button class="btn" data-act="close">Fertig</button>'
+   +'<div class="sec">Team löschen</div><div class="card"><p class="small" style="margin-top:0">Löscht das Team mit allen Daten: Stammdaten, Karten, Buchungen, Einzeltermine und Historie. Das lässt sich nicht rückgängig machen.</p><button class="btn warn" data-tdel="1" style="margin-bottom:0">Team endgültig löschen</button></div>';
   $('panel').innerHTML=h;$('panel').dataset.team=n;$('panel').dataset.id='';$('sheet').classList.add('on');
 }
 function impfWarn(){
@@ -603,12 +612,14 @@ document.addEventListener('click',e=>{
   if(b.dataset.pact==='del'){const v=S.privs.find(x=>x.id===$('panel').dataset.priv);if(!v)return;if(!b.dataset.armed){b.dataset.armed='1';b.textContent='Wirklich absagen? Nochmal tippen';return}S.privs=S.privs.filter(x=>x!==v);notify([v.team],{t:'Einzeltermin abgesagt',b:'Euer Einzeltermin am '+fmtDay(v.day)+' um '+v.time+' Uhr fällt aus.'});save();close();render();toast('Einzeltermin abgesagt, '+v.team+' wird informiert.');return}
   if(b.dataset.team){openTeam(b.dataset.team);return}
   if(b.dataset.ccard){const n=$('panel').dataset.team,g=b.dataset.ccard;if(!b.dataset.armed){b.dataset.armed='1';b.textContent='Wirklich stornieren? Nochmal tippen';return}const c=S.teams[n].cards[g];for(const l of (S.teams[n].cardLog||[]))if(l.g===g&&l.st==='aktiv')l.st='storniert';delete S.teams[n].cards[g];save();openTeam(n);toast(cardName(c.size)+' '+GROUPS[g]+' storniert.');return}
+  if(b.dataset.tdel){const n=$('panel').dataset.team;if(!S.teams[n])return;if(!b.dataset.armed){b.dataset.armed='1';b.textContent='Wirklich „'+n+'“ löschen? Nochmal tippen';return}
+    delTeam(n);save();close();render();toast(n+' wurde gelöscht.');return}
   if(b.dataset.tact){const n=$('panel').dataset.team;if(b.dataset.tact==='approve'){
     const kd=$('p-kd').value.trim();if(!kd){$('p-kd').focus();return toast('Bitte eine Kundennummer vergeben.')}
     if(kdTaken(kd,n)){$('p-kd').focus();return toast('Diese Kundennummer ist schon vergeben.')}
     const al=[...document.querySelectorAll('[data-pallow]:checked')].map(c=>c.dataset.pallow);if(!al.length)return toast('Bitte mindestens einen Kurs zuordnen.');
     const t=S.teams[n];t.kd=kd;t.allowed=al;t.cards={};for(const g of Object.keys(GROUPS)){const v=+$('p-card-'+g).value;if(v){t.cards[g]={size:v,left:v,bis:in6m()};t.cardLog=[...(t.cardLog||[]),{d:ymd(new Date()),g,size:v,st:'aktiv',paid:''}]}}
-    t.status='ok';save();openTeam(n);toast(n+' freigegeben mit Kundennummer '+kd+'.')}else{delete S.teams[n];save();close();render();toast('Anmeldung abgelehnt.')}return}
+    t.status='ok';save();openTeam(n);toast(n+' freigegeben mit Kundennummer '+kd+'.')}else{delTeam(n);save();close();render();toast('Anmeldung abgelehnt.')}return}
   if(b.dataset.card){const n=$('panel').dataset.team,t=S.teams[n],c=+b.dataset.card,g=b.dataset.g;const old=t.cards[g];t.cardLog=t.cardLog||[];for(const l of t.cardLog)if(l.g===g&&l.st==='aktiv')l.st=old&&old.left>0&&!expired(old.bis)?'übertragen':(old&&expired(old.bis)?'abgelaufen':'aufgebraucht');t.cardLog.push({d:ymd(new Date()),g,size:c,st:'aktiv',paid:''});t.cards[g]={size:c,left:(old&&!expired(old.bis)?old.left:0)+c,bis:in6m()};save();openTeam(n);toast(cardName(c)+' '+GROUPS[g]+' für '+n+' verbucht.');return}
   if(b.dataset.act){act(b.dataset.act);return}
 });
