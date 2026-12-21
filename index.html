@@ -309,9 +309,15 @@ function kdTaken(kd,self){return Object.entries(S.teams).some(([n,t])=>n!==self&
 function teamRows(){
   const l=q.trim().toLowerCase();
   const all=Object.keys(S.teams).filter(n=>n.toLowerCase().includes(l)||String(S.teams[n].kd||'').toLowerCase().includes(l)).sort((a,b)=>a.localeCompare(b,'de'));
-  const pend=all.filter(n=>S.teams[n].status==='pending'),list=all.filter(n=>S.teams[n].status!=='pending');
+  const pend=all.filter(n=>S.teams[n].status==='pending'),list=all.filter(n=>S.teams[n].status==='ok'),arch=all.filter(n=>S.teams[n].status==='archiv');
   const tag=n=>S.teams[n].status==='pending'?'Wartet auf Freigabe':blocked(S.teams[n])?'Tollwut abgelaufen · gesperrt':S.teams[n].allowed.length+(S.teams[n].allowed.length===1?' Kursart':' Kursarten')+' freigegeben';
-  return(pend.length?'<div class="sec">Freigabe offen ('+pend.length+')</div>'+pend.map(n=>'<button class="row" style="grid-template-columns:minmax(0,1fr) auto" data-team="'+esc(n)+'"><span><span class="n">'+esc(n)+'</span><br><span class="m">'+esc(tag(n))+'</span></span><span class="pill wait">Prüfen</span></button>').join('')+'<div class="sec">Alle Teams</div>':'')+list.map(n=>{const t=S.teams[n];return'<button class="row" style="grid-template-columns:minmax(0,1fr) auto" data-team="'+esc(n)+'"><span><span class="n">'+esc(n)+'</span><br><span class="m">'+(S.teams[n].kd?esc(S.teams[n].kd)+' · ':'')+esc(tag(n))+'</span></span><span class="m" style="text-align:right">'+Object.entries(t.cards).map(([g,c])=>esc(GSHORT[g])+' '+c.left+'/'+c.size+(unpaid(t,g)?' <b>· unbezahlt</b>':'')).join('<br>')+'</span></button>'}).join('')||'<div class="card">Kein Team gefunden.</div>';
+  return(pend.length?'<div class="sec">Freigabe offen ('+pend.length+')</div>'+pend.map(n=>'<button class="row" style="grid-template-columns:minmax(0,1fr) auto" data-team="'+esc(n)+'"><span><span class="n">'+esc(n)+'</span><br><span class="m">'+esc(tag(n))+'</span></span><span class="pill wait">Prüfen</span></button>').join('')+'<div class="sec">Alle Teams</div>':'')+list.map(n=>{const t=S.teams[n];return'<button class="row" style="grid-template-columns:minmax(0,1fr) auto" data-team="'+esc(n)+'"><span><span class="n">'+esc(n)+'</span><br><span class="m">'+(S.teams[n].kd?esc(S.teams[n].kd)+' · ':'')+esc(tag(n))+'</span></span><span class="m" style="text-align:right">'+Object.entries(t.cards).map(([g,c])=>esc(GSHORT[g])+' '+c.left+'/'+c.size+(unpaid(t,g)?' <b>· unbezahlt</b>':'')).join('<br>')+'</span></button>'}).join('')+(arch.length?'<div class="sec">Archiv ('+arch.length+')</div>'+arch.map(n=>'<button class="row" style="grid-template-columns:minmax(0,1fr) auto" data-team="'+esc(n)+'"><span><span class="n">'+esc(n)+'</span><br><span class="m">'+(S.teams[n].kd?esc(S.teams[n].kd)+' · ':'')+'archiviert'+(S.teams[n].archived?' seit '+esc(fmtD(S.teams[n].archived)):'')+'</span></span><span class="pill lock">Archiv</span></button>').join(''):'')||'<div class="card">Kein Team gefunden.</div>';
+}
+function archTeam(n){
+  const t=S.teams[n],now=new Date(),fut=x=>parse(x.day,x.time)>now,rm=a=>Array.isArray(a)?a.filter(p=>p!==n):a;
+  for(const x of S.sessions)if(fut(x)){x.people=rm(x.people);x.wait=rm(x.wait);x.single=rm(x.single)}
+  S.privs=S.privs.filter(v=>v.team!==n||!fut(v));
+  t.status='archiv';t.archived=ymd(now);
 }
 function delTeam(n){
   const rm=a=>Array.isArray(a)?a.filter(p=>p!==n):a;
@@ -330,12 +336,20 @@ function openTeam(n){
      +'<button class="btn" data-tact="approve">Freigeben</button><button class="btn warn" data-tact="reject">Ablehnen</button><button class="btn ghost" data-act="close">Später</button>';
     $('panel').dataset.team=n;$('panel').dataset.id='';$('sheet').classList.add('on');return;
   }
+  if(t.status==='archiv'){
+    $('panel').innerHTML='<h3>'+esc(n)+'</h3><div class="small">'+(t.kd?'Kundennummer '+esc(t.kd)+' · ':'')+'Archiviert'+(t.archived?' seit '+fmtD(t.archived):'')+', kein Zugang zur App</div>'
+     +(t.profile?'<details class="card"><summary><b>Stammdaten und Impfungen</b></summary>'+profileDL(t.profile)+'</details>':'')
+     +histHTML(n)
+     +'<button class="btn" data-tunarch="1">Wieder freischalten</button><button class="btn ghost" data-act="close">Schließen</button>'
+     +'<div class="sec">Endgültig löschen</div><div class="card"><p class="small" style="margin-top:0">Löscht das Team mit allen Daten inklusive Historie. Das lässt sich nicht rückgängig machen.</p><button class="btn warn" data-tdel="1" style="margin-bottom:0">Team endgültig löschen</button></div>';
+    $('panel').dataset.team=n;$('panel').dataset.id='';$('sheet').classList.add('on');return;
+  }
   let h='<h3>'+esc(n)+'</h3><form id="f-kd" style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end"><div><label for="t-kd">Kundennummer</label><input id="t-kd" value="'+esc(t.kd||'')+'"></div><button class="btn ghost" style="margin:0;width:auto">Speichern</button></form>'+(t.profile?(blocked(t)?'<div class="warnbox">Tollwutimpfung abgelaufen, Buchungen gesperrt.</div>':'')+'<details class="card"><summary><b>Stammdaten und Impfungen</b></summary>'+profileDL(t.profile)+'<form id="f-timpf">'+vaccForm(t.profile,'t')+'<button class="btn ghost">Impfdaten speichern</button></form></details>':'')+'<div class="sec">Karten</div>'+Object.keys(GROUPS).map(g=>cardBox(t.cards[g],g)+(t.cards[g]&&logOf(t,g)?'<label class="att" style="margin:-4px 0 8px"><input type="checkbox" data-cpay="'+g+'"'+(logOf(t,g).paid?' checked':'')+'>Karte bezahlt'+(logOf(t,g).paid?' (am '+fmtD(logOf(t,g).paid)+')':'')+'</label>':'')+'<div class="two" style="margin:-4px 0 '+(t.cards[g]?'6':'12')+'px"><button class="btn ghost" style="margin:0" data-card="3" data-g="'+g+'">+ 3er-Karte</button><button class="btn ghost" style="margin:0" data-card="10" data-g="'+g+'">+ 10er-Karte</button></div>'+(t.cards[g]?'<button class="btn warn" style="margin:0 0 12px" data-ccard="'+g+'">Karte stornieren</button>':'')).join('')
    +histHTML(n)
    +(()=>{const sg=S.sessions.filter(x=>(x.single||[]).includes(n));return'<div class="sec">Einzelbuchungen ohne Karte</div><div class="card">'+(sg.length?sg.map(x=>'<div class="att" style="justify-content:space-between"><span>'+esc(tN(x))+'</span><span class="small">'+esc(fmtShort(x.day))+', '+esc(x.time)+'</span></div>').join(''):'<span class="small">Keine. Einzelbuchungen tragt ihr beim jeweiligen Termin ein.</span>')+'</div>'})()+'<div class="sec">Darf buchen</div>'
    +Object.entries(TYPES).map(([k,T])=>'<label class="att"><input type="checkbox" data-allow="'+k+'"'+(t.allowed.includes(k)?' checked':'')+'>'+esc(T.n)+'</label>').join('')
    +'<button class="btn" data-act="close">Fertig</button>'
-   +'<div class="sec">Team löschen</div><div class="card"><p class="small" style="margin-top:0">Löscht das Team mit allen Daten: Stammdaten, Karten, Buchungen, Einzeltermine und Historie. Das lässt sich nicht rückgängig machen.</p><button class="btn warn" data-tdel="1" style="margin-bottom:0">Team endgültig löschen</button></div>';
+   +'<div class="sec">Team archivieren</div><div class="card"><p class="small" style="margin-top:0">Das Team verliert den Zugang zur App, kommende Buchungen und Einzeltermine werden entfernt. Stammdaten und Historie bleiben im Archiv sichtbar, das Team kann jederzeit wieder freigeschaltet werden.</p><button class="btn warn" data-tarch="1" style="margin-bottom:0">Team archivieren</button></div>';
   $('panel').innerHTML=h;$('panel').dataset.team=n;$('panel').dataset.id='';$('sheet').classList.add('on');
 }
 function impfWarn(){
@@ -449,6 +463,9 @@ const V={
     +'<label class="agb"><input type="checkbox" id="g-agb" required><span>Ich akzeptiere die <u>Allgemeinen Geschäftsbedingungen</u> und habe die <u>Datenschutzerklärung</u> gelesen.</span></label>'
     +'<button class="btn" id="g-send" disabled>Anmeldung absenden</button><p class="small" id="g-hint" style="margin:8px 2px 0">Bitte alle Felder ausfüllen und AGB sowie Datenschutz bestätigen.</p></form>';
   },
+  gone(){
+    return'<div class="card hero"><h3>Kein Zugang mehr</h3><div>Euer Zugang zur App wurde vom Trainer-Team beendet. Bei Fragen meldet euch bitte direkt bei der Hundeschule.</div></div>'+(typeof logoutHTML==='function'?logoutHTML():'');
+  },
   wait(){
     const p=me().profile;
     return'<div class="card hero"><h3>Danke, '+esc(p.vor)+' und '+esc(p.hund)+'!</h3><div>Eure Anmeldung ist eingegangen. Sobald das Trainer-Team sie freigegeben hat, seht ihr hier Kurse, Termine und alle Infos.</div></div><div class="card"><b>Eure Angaben</b>'+profileDL(p)+'</div>';
@@ -498,7 +515,8 @@ function render(){
   else if(role==='team'&&!S.teams[ME]){gate=true;tab='noacc'}
   else if(role==='trainer'&&['login','reg','trreg','noacc','load','setup','wait'].includes(tab))tab='heute';
   if(gate){}else if(role==='team'&&me().status==='pending'){tab='wait';gate=true}else if(role==='team'&&['wait','reg','login','trreg','noacc','load','setup'].includes(tab))tab='start';
-  const titles={load:['Underdog',''],setup:['Underdog',''],login:['Anmelden','Hundeschule Underdog'],trreg:['Trainer-Konto','Für das Trainer-Team'],noacc:['Underdog',''],reg:['Anmeldung',''],wait:['Fast geschafft','Wartet auf Freigabe'],start:['Hallo '+(me().profile?me().profile.vor+' & '+me().profile.hund:ME)+'!','Schön, dass ihr da seid'],termine:['Termine','Die nächsten sechs Wochen'],infos:['Infos','Alles für eine reibungslose Zusammenarbeit.'],team:['Mein Team','Mensch und Hund'],heute:['Termine','Alle Termine im Überblick'],teams:['Teams',Object.values(S.teams).filter(t=>t.status!=='pending').length+' Hund-Mensch-Teams'],kurse:['Kurse','Termine anlegen'],news:['Neuigkeiten','Nachrichten an alle Teams'],hist:['Historie','Verkäufe pro Monat']};
+  if(!gate&&role==='team'&&me().status==='archiv'){tab='gone';gate=true}else if(role==='team'&&tab==='gone')tab='start';
+  const titles={load:['Underdog',''],setup:['Underdog',''],login:['Anmelden','Hundeschule Underdog'],trreg:['Trainer-Konto','Für das Trainer-Team'],noacc:['Underdog',''],reg:['Anmeldung',''],wait:['Fast geschafft','Wartet auf Freigabe'],gone:['Underdog',''],start:['Hallo '+(me().profile?me().profile.vor+' & '+me().profile.hund:ME)+'!','Schön, dass ihr da seid'],termine:['Termine','Die nächsten sechs Wochen'],infos:['Infos','Alles für eine reibungslose Zusammenarbeit.'],team:['Mein Team','Mensch und Hund'],heute:['Termine','Alle Termine im Überblick'],teams:['Teams',Object.values(S.teams).filter(t=>t.status==='ok').length+' Hund-Mensch-Teams'],kurse:['Kurse','Termine anlegen'],news:['Neuigkeiten','Nachrichten an alle Teams'],hist:['Historie','Verkäufe pro Monat']};
   $('title').textContent=titles[tab][0];$('subtitle').textContent=titles[tab][1];
   $('tabs').style.display=gate?'none':'';
   $('tabs').innerHTML=gate?'':TABS[role].map(([k,l])=>'<button data-tab="'+k+'" aria-current="'+(tab===k?'page':'false')+'"><svg viewBox="0 0 24 24">'+ICON[k]+'</svg>'+l+'</button>').join('');
@@ -612,6 +630,9 @@ document.addEventListener('click',e=>{
   if(b.dataset.pact==='del'){const v=S.privs.find(x=>x.id===$('panel').dataset.priv);if(!v)return;if(!b.dataset.armed){b.dataset.armed='1';b.textContent='Wirklich absagen? Nochmal tippen';return}S.privs=S.privs.filter(x=>x!==v);notify([v.team],{t:'Einzeltermin abgesagt',b:'Euer Einzeltermin am '+fmtDay(v.day)+' um '+v.time+' Uhr fällt aus.'});save();close();render();toast('Einzeltermin abgesagt, '+v.team+' wird informiert.');return}
   if(b.dataset.team){openTeam(b.dataset.team);return}
   if(b.dataset.ccard){const n=$('panel').dataset.team,g=b.dataset.ccard;if(!b.dataset.armed){b.dataset.armed='1';b.textContent='Wirklich stornieren? Nochmal tippen';return}const c=S.teams[n].cards[g];for(const l of (S.teams[n].cardLog||[]))if(l.g===g&&l.st==='aktiv')l.st='storniert';delete S.teams[n].cards[g];save();openTeam(n);toast(cardName(c.size)+' '+GROUPS[g]+' storniert.');return}
+  if(b.dataset.tarch){const n=$('panel').dataset.team;if(!S.teams[n])return;if(!b.dataset.armed){b.dataset.armed='1';b.textContent='Wirklich „'+n+'“ archivieren? Nochmal tippen';return}
+    archTeam(n);save();close();render();toast(n+' wurde archiviert.');return}
+  if(b.dataset.tunarch){const n=$('panel').dataset.team,t=S.teams[n];if(!t)return;t.status='ok';delete t.archived;save();openTeam(n);toast(n+' ist wieder freigeschaltet.');return}
   if(b.dataset.tdel){const n=$('panel').dataset.team;if(!S.teams[n])return;if(!b.dataset.armed){b.dataset.armed='1';b.textContent='Wirklich „'+n+'“ löschen? Nochmal tippen';return}
     delTeam(n);save();close();render();toast(n+' wurde gelöscht.');return}
   if(b.dataset.tact){const n=$('panel').dataset.team;if(b.dataset.tact==='approve'){
